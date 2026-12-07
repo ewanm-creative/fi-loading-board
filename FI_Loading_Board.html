@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<title>FI Loading Board | Concerto Logistics</title>
+<link rel="icon" id="favicon" type="image/png" href="logo-lion.png">
+<link rel="apple-touch-icon" href="logo-lion.png">
+<script>
+// The lion is solid black, so it disappears against a dark browser tab strip.
+// Swap to the white version when the OS/browser is in dark mode. Done in JS
+// rather than an SVG media query because Safari ignores those entirely.
+(function () {
+  var link = document.getElementById('favicon');
+  if (!link || !window.matchMedia) return;
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+  function apply(dark) { link.href = dark ? 'logo-lion-dark.png' : 'logo-lion.png'; }
+  apply(mq.matches);
+  // React to the user flipping theme while the tab is open.
+  if (mq.addEventListener) mq.addEventListener('change', function (e) { apply(e.matches); });
+  else if (mq.addListener) mq.addListener(function (e) { apply(e.matches); });   // older Safari
+})();
+</script>
+<style>
+:root {
+  --bg: #F4F3F0; --surface: #FFFFFF; --border: #E2DFD8;
+  --text: #1C1B18; --text-2: #4B4840; --text-3: #8B8680;
+  --accent: #4E67C8; --accent-dk: #212745; --accent-lt: #D8EDFC; --radius: 8px; --radius-lg: 12px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'Barlow', 'Bahnschrift', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; }
+.shell { max-width: 1400px; margin: 0 auto; padding: 20px 24px 60px; }
+.sub { font-size: 10px; color: var(--text-3); margin-top: 3px; }
+h1 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; }
+.topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.topbar-left { display: flex; align-items: center; gap: 14px; }
+.topbar-right { display: flex; align-items: center; gap: 14px; }
+.date-pill { display: inline-block; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; font-size: 11px; font-weight: 500; color: var(--text-2); }
+.panel { display: none; }
+.panel.on { display: block; }
+.mc { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; justify-content: center; }
+.mc .lbl { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.mc .val { font-size: 32px; font-weight: 600; line-height: 1; }
+.mc .vsub { font-size: 11px; color: var(--text-3); margin-top: 5px; }
+.tabs { display: flex; gap: 2px; margin-bottom: 12px; background: var(--surface); border: 1px solid var(--border); padding: 3px; border-radius: var(--radius); width: fit-content; }
+.tab { padding: 6px 14px; font-size: 12px; font-weight: 500; border: none; background: none; border-radius: 6px; cursor: pointer; color: var(--text-2); font-family: inherit; transition: background .12s, color .12s; }
+.tab:hover { background: var(--bg); color: var(--text); }
+.tab.on { background: var(--accent); color: #fff; }
+.tw { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; overflow-x: auto; background: var(--surface); margin-bottom: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 11px; }
+th { text-align: left; padding: 8px 10px; color: var(--text-3); font-weight: 600; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--border); background: var(--bg); white-space: nowrap; }
+td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+/* Internal ("staff") columns — hidden until the PIN is entered.
+   Appended at the END of the table on purpose: the mobile rules below target
+   columns by nth-child, so inserting mid-table would shift every index. */
+.staff-col { display: none; }
+body.staff-mode .staff-col { display: table-cell; }
+#staff-btn { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; margin-left:6px;
+             border:1px solid var(--border); background:var(--surface); border-radius:99px;
+             font-size:10px; font-weight:600; color:var(--text-2); cursor:pointer;
+             font-family:inherit; line-height:1.6; }
+body.staff-mode #staff-btn { border-color:var(--accent); color:var(--accent); }
+#staff-pin { display:none; width:74px; margin-left:6px; padding:3px 8px; border:1px solid var(--border);
+             border-radius:99px; font-size:10px; font-family:inherit; text-align:center; }
+#staff-pin.on { display:inline-block; }
+
+/* "+EXTRA" badge in the Units column — extra parts, mockups, or items pulled
+   from another container. Tap or hover for the detail. */
+.extra-tag { display: inline-block; margin-left: 5px; padding: 1px 5px; border-radius: 3px;
+             background: #EAF3FC; color: #2C6FB5; border: 1px solid #C5DCF4;
+             font-size: 8px; font-weight: 700; letter-spacing: .04em;
+             cursor: pointer; white-space: nowrap; vertical-align: middle; }
+.extra-tag:hover, .extra-tag:focus { background: #D8EAFA; outline: none; }
+
+/* Next-up row in the container schedule */
+/* Delivered containers: dim the row data, but not CTN #, status or +EXTRA/notes. */
+#ctn tbody tr.del-row > td:not(.c-num):not(.c-status):not(.c-units):not(.c-floor),
+#ctn tbody tr.del-row .fl-txt,
+#ctn tbody tr.del-row .u-txt,
+#ctn tbody tr.del-row .num-txt { opacity: .5; }
+#ctn tbody tr.next-up-row > td { background: #EAF3FC; font-weight: 500; }
+#ctn tbody tr.next-up-row > td:first-child { box-shadow: inset 3px 0 0 #4476C4; }
+
+/* --- Building matrix: frozen floor column + sticky mirror scrollbar --- */
+
+/* Floor labels stay pinned while the grid scrolls sideways. Needs an opaque
+   background so the unit cards pass underneath rather than showing through. */
+#bldg-grid .bm-floor-lbl,
+#bldg-grid thead th:first-child {
+  position: sticky; left: 0; z-index: 3;
+  background: var(--bg);
+  box-shadow: 6px 0 6px -4px rgba(0,0,0,.10);
+}
+
+/* A second scrollbar above the grid, pinned to the top of the viewport.
+   Needs an explicit height, or the bar has no room to draw. overflow-x is
+   'scroll' not 'auto' so the track is always visible rather than fading out. */
+#bldg-scroll-top {
+  overflow-x: scroll; overflow-y: hidden;
+  height: 18px;
+  position: sticky; top: 0; z-index: 4;
+  background: var(--bg);
+  margin-bottom: 6px;
+  scrollbar-width: auto;                         /* Firefox — 'thin' is hard to grab */
+  scrollbar-color: #7C8A99 rgba(0,0,0,.10);
+}
+#bldg-scroll-spacer { height: 1px; }
+/* Chunky, always-on thumb. -webkit-appearance:none stops macOS from using its
+   overlay style, which fades out and is what made the grab bar disappear. */
+#bldg-scroll-top::-webkit-scrollbar { height: 16px; -webkit-appearance: none; }
+#bldg-scroll-top::-webkit-scrollbar-track {
+  background: rgba(0,0,0,.10); border-radius: 8px;
+}
+#bldg-scroll-top::-webkit-scrollbar-thumb {
+  background: #7C8A99; border-radius: 8px;
+  border: 3px solid var(--bg);                   /* inset so it reads as a pill */
+  min-width: 60px;                               /* never shrink to a sliver */
+}
+#bldg-scroll-top::-webkit-scrollbar-thumb:hover  { background: #5E6B78; }
+#bldg-scroll-top::-webkit-scrollbar-thumb:active { background: #47535E; }
+
+/* The grid's own scrollbar at the bottom — same treatment as the mirror above
+   so the two read as one control. */
+#bldg-grid {
+  scrollbar-width: auto;
+  scrollbar-color: #7C8A99 rgba(0,0,0,.10);
+}
+#bldg-grid::-webkit-scrollbar { height: 16px; -webkit-appearance: none; }
+#bldg-grid::-webkit-scrollbar-track { background: rgba(0,0,0,.10); border-radius: 8px; }
+#bldg-grid::-webkit-scrollbar-thumb {
+  background: #7C8A99; border-radius: 8px;
+  border: 3px solid var(--bg);
+  min-width: 60px;
+}
+#bldg-grid::-webkit-scrollbar-thumb:hover  { background: #5E6B78; }
+#bldg-grid::-webkit-scrollbar-thumb:active { background: #47535E; }
+
+/* Hoist units (suffix 50 / 51) — outline the whole unit card */
+.bm-card.bm-hoist { outline: 2px solid #93C5FD; outline-offset: -2px; }
+
+/* Building-matrix unit preview (hover on desktop, tap on mobile) */
+.bmp { position: fixed; z-index: 9999; display: none; background: var(--surface); border: 1px solid var(--border);
+       border-radius: 8px; box-shadow: 0 6px 22px rgba(0,0,0,.16); padding: 10px 12px; font-size: 11px;
+       line-height: 1.5; min-width: 160px; max-width: 240px; pointer-events: none; }
+.bmp.on { display: block; }
+.bmp-id { font-size: 13px; font-weight: 700; margin-bottom: 7px; letter-spacing: .02em; }
+.bmp-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.bmp-row + .bmp-row { margin-top: 3px; }
+.bmp-lbl { color: var(--text-3); white-space: nowrap; }
+.bmp-val { font-weight: 600; text-align: right; }
+.bmp-pill { display: inline-block; padding: 1px 7px; border-radius: 99px; font-size: 10px; font-weight: 700; }
+.bmp-sep { border-top: 1px solid var(--border); margin: 7px 0 6px; }
+.bm-cell[data-uid] { cursor: pointer; }
+
+/* Narrow column with rotated (bottom-to-top) header — keeps Port Arrival and Delivery tight */
+/* The rotated label is taller than a normal header cell, so the row needs an
+   explicit height — without it the text overflows past the table's top border. */
+#ctn thead th { height: 76px; vertical-align: bottom; background: var(--surface); color: var(--text); border-bottom: 2px solid var(--border); }
+#ctn th.vhdr { padding: 0 4px 8px; width: 1%; vertical-align: bottom; text-align: center; }
+#ctn th.vhdr > span { writing-mode: vertical-rl; transform: rotate(180deg);
+                      display: inline-block; white-space: nowrap; line-height: 1;
+                      letter-spacing: .06em; }
+#ctn td.vcol { padding-left: 4px; padding-right: 4px; width: 1%; text-align: center; }
+/* Extra breathing room to the left of this column */
+#ctn th.gapl, #ctn td.gapl { padding-left: 24px; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #F9F8F5; }
+.badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+.nu-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 4px; border-bottom:1px solid var(--border); }
+.nu-row:last-child { border-bottom:none; }
+.nu-date { font-size:12px; font-weight:700; color:var(--text); white-space:nowrap; flex-shrink:0; }
+.nu-tag { font-weight:400; color:var(--text-3); font-size:10px; }
+.nu-info { font-size:11px; font-weight:600; color:var(--text); white-space:nowrap; text-align:right; }
+.nu-slabel { font-size:10px; font-weight:500; }
+.nu-days { display:none; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; box-shadow: 0 0 0 1.5px rgba(0,0,0,.12); }
+/* Hollow, matching .bm-ktype-proj on the unit cards */
+.d-PROJ  { background: transparent; border: 1px solid rgba(78,103,200,0.55); box-shadow: none; }
+.d-LDG   { background: #BACFEE; }
+.d-LDD   { background: #82AADB; }
+.d-ENR   { background: #4476C4; }
+.d-INPRT { background: #1D4D9A; }
+.d-D     { background: #0E2855; }
+.d-HOLD  { background: #9A9A94; }
+.route-pipeline { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; margin-bottom: 16px; }
+.rp-step { display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 64px; }
+.rp-icon { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; margin-bottom: 4px; }
+/* Pipeline icons: no circle, full 24px at every screen size */
+.rp-icon.rp-plain { background: none; border-radius: 0; width: auto; height: auto; }
+.rp-icon.rp-plain svg { width: 24px; height: 24px; }
+.rp-line { flex: 1; height: 2px; background: var(--border); }
+.rp-name { font-size: 9px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; text-align: center; }
+.rp-val  { font-size: 16px; font-weight: 700; color: var(--text); }
+/* No panel fill — the page background shows between the white unit cards so
+   they read as distinct tiles (matches 1010 Church). */
+.bldg-section { background: transparent; border: none; padding: 0; margin-bottom: 16px; }
+.leg { display: flex; gap: 12px; flex-wrap: wrap; font-size: 10px; color: var(--text-2); align-items: center; }
+.leg-i { display: flex; align-items: center; gap: 5px; }
+/* Building matrix table */
+.bldg-matrix { border-collapse: separate; border-spacing: 3px; font-size: 10px; }
+.bldg-matrix thead th { font-size: 8px; font-weight: 600; color: var(--text-3); text-align: center; padding: 3px 1px; background: transparent; border: none; white-space: nowrap; width: 44px; }
+.bldg-matrix td { border: none; padding: 0; text-align: center; vertical-align: top; }
+.bm-floor-lbl { width: 52px; min-width: 52px; padding: 4px 4px 3px; background: transparent; vertical-align: top !important; }
+.bm-fl-num { font-size: 15px; font-weight: 700; color: var(--text); text-align: center; margin-bottom: 2px; }
+.bm-fl-row { display: flex; justify-content: center; gap: 3px; font-size: 8px; color: var(--text-2); margin-bottom: 1px; }
+.bm-fl-lbl { font-weight: 700; color: var(--text-3); }
+.bm-fl-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 3px; }
+.bm-fl-bar div { height: 100%; border-radius: 2px; }
+.bm-fl-pct { text-align: center; font-size: 9px; font-weight: 700; color: var(--text-2); }
+.bm-cell { padding: 0; cursor: default; }
+.bm-card { display: flex; flex-direction: column; align-items: stretch; padding: 4px 3px 3px; border-radius: 5px; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,0.08); width: 44px; height: 54px; box-sizing: border-box; }
+.bm-card-id { font-size: 8px; font-weight: 700; color: var(--text); text-align: center; padding-bottom: 2px; margin-bottom: 2px; border-bottom: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bm-ktype { font-size: 7px; font-weight: 600; border-radius: 3px; padding: 2px 2px; text-align: center; letter-spacing: .01em; flex: 1; display: flex; align-items: center; justify-content: center; line-height: 1.2; word-break: break-all; }
+.bm-ktype-proj { background: transparent; color: #4E67C8; border: 1px solid rgba(78,103,200,0.3); font-weight: 400; }
+.bm-ktype-na { background: #EBEBEB; color: #aaa; }
+.bm-ktype-nosched { color: #6E6E68; font-weight: 500; }
+.bm-ktype-tbd { color: #A8A8A2; font-weight: 400; }
+.form-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; margin-bottom: 16px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.form-group label { display: block; font-size: 10px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+.form-group select, .form-group input, .form-group textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); font-family: inherit; font-size: 12px; color: var(--text); }
+.form-group textarea { resize: vertical; min-height: 70px; }
+.form-group.full { grid-column: 1 / -1; }
+.btn-submit { background: var(--accent); color: #fff; border: none; padding: 8px 20px; border-radius: var(--radius); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.btn-submit:hover { opacity: .88; }
+
+/* ── PHONE HELD SIDEWAYS (roughly 860 x 400) ──────────────────────────────
+   Landscape phones are ~860px wide, so they fall past the 700px mobile
+   breakpoint and get the full desktop layout — which assumes a tall window.
+   You rotate the phone to see MORE of the schedule, so this keeps every
+   column and instead strips back the surrounding furniture, which is what
+   was eating the 400px of height. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .shell { padding: 10px 12px 32px; }
+
+  /* Header down to one compact line */
+  .topbar { margin-bottom: 10px; padding-bottom: 8px; }
+  .topbar h1 { font-size: 14px; }
+  .topbar img { height: 24px !important; }
+  .shell > div:first-child { padding: 4px 0 0 !important; }
+  .shell > div:first-child img { height: 26px !important; }
+
+  /* The donut and unit-status cards are fixed-width and can't shrink, so they
+     force the row wide. Neither is needed when you're after the schedule. */
+  #mini-matrix-card { display: none !important; }
+  #ctn > div[style*="display:flex"] > div:has(canvas) { display: none !important; }
+
+  /* Remaining cards tighter */
+  .mc { padding: 7px 10px; }
+  .mc .val { font-size: 16px; }
+  .rp-icon { width: 20px; height: 20px; font-size: 10px; }
+  .rp-icon svg { width: 12px; height: 11px; }
+  .rp-val { font-size: 13px; }
+  .rp-name { font-size: 8px; }
+
+  /* Denser table so more columns land on screen before you have to scroll */
+  table { font-size: 10px; }
+  th { padding: 5px 6px; font-size: 9px; }
+  td { padding: 4px 6px; }
+
+  /* Rotated headers need less height when the viewport is this short */
+  #ctn thead th { height: 60px; }
+
+  /* The matrix mirror scrollbar is still useful here — keep it visible */
+  #bldg-scroll-top { display: block; }
+}
+
+@media (max-width: 700px) {
+  .shell { padding: 12px 10px 40px; }
+  .topbar { flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .topbar-right { display: none !important; }
+  .topbar-left h1 { font-size: 14px; line-height: 1.3; }
+  /* Tabs become a 2x2 grid: Schedule | Matrix / Damages | Shared Documents.
+     display:contents dissolves the two .tabs wrappers so all four tabs
+     become direct children of the grid. */
+  .tab-bar { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+  .tab-bar > .tabs { display: contents; }
+  .tab-bar .tabs .tab {
+    width: 100%; margin: 0 !important; box-sizing: border-box; min-height: 40px;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: 8px 6px; font-size: 11px; line-height: 1.2; white-space: normal;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  }
+  .tab-bar .tabs .tab.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  #ctn > div[style*="display:flex"] { flex-direction: column !important; gap: 8px !important; }
+  #ctn > div[style*="display:flex"] > * { width: 100% !important; flex-shrink: unset !important; }
+  #next-up-card { order: -1; }
+  #mini-matrix-card { display: none !important; }
+  .nu-date { font-size: 11px !important; }
+  .nu-slabel { display: none !important; }
+  .nu-days { display: none !important; }
+  .nu-info { font-size: 10px !important; }
+  /* Route pipeline — compact on mobile, icon + number only */
+  .route-pipeline { flex-wrap: nowrap; gap: 0; padding: 8px 4px; }
+  .rp-step { flex: 1; min-width: 0; }
+  .rp-line { display: none; }
+  .rp-icon { width: 18px; height: 18px; font-size: 9px; margin-bottom: 2px; }
+  .rp-name { display: none; }
+  .rp-val  { font-size: 12px; font-weight: 700; }
+  .tw { overflow-x: unset; }
+  th { padding: 6px 8px; font-size: 9px; }
+  td { padding: 5px 8px; font-size: 10px; }
+  /* Columns are targeted by CLASS, not nth-child, so adding, removing or
+     reordering a column can never silently blank the wrong one on phones.
+     Kept on mobile: CTN#, Status, Ctnr Code, Delivery, Confirmed?, Floor, Units */
+  #ctn .c-loadwk, #ctn .c-loaddate, #ctn .c-port, #ctn .c-pdays, #ctn .c-dtime,
+  #ctn .c-qty { display: none; }
+  #ctn .c-code { font-size: 8px !important; padding: 4px 4px !important; }
+  #ctn .c-floor, #ctn .c-units { font-size: 9px !important; padding: 4px 4px !important; }
+  /* Internal view on a phone: let the extra columns scroll instead of overflow */
+  body.staff-mode #ctn .tw { overflow-x: auto; }
+  #bldg-grid { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  /* Phones scroll the grid by touch — the mirror bar is just clutter there. */
+  #bldg-scroll-top { display: none !important; }
+  .form-grid { grid-template-columns: 1fr !important; }
+}
+
+/* ══════════════════════ PRINT REPORT ══════════════════════
+   Sections are chosen by printReport(), not by whichever tab happens to be
+   open, and the page size is injected per print into #print-page-rule. */
+
+#print-head, #print-bldg, .print-sec { display: none; }
+
+.print-btn {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px;
+  margin-left: 6px; border: 1px solid var(--border); background: var(--surface);
+  border-radius: 99px; font-size: 10px; font-weight: 600; color: var(--text-2);
+  cursor: pointer; font-family: inherit; line-height: 1.6;
+}
+.print-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* TOP LEVEL ON PURPOSE. Chrome only honours the `size` descriptor on a
+   top-level @page rule - nested inside @media print it is ignored and the
+   printer's own default paper wins, which is what silently forced Letter
+   portrait and clipped the matrix. printReport() appends a later top-level
+   rule that overrides this one. */
+@page { size: letter portrait; margin: 11mm 9mm; }
+
+@media print {
+  /* Status colours are the entire point of the matrix. */
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { background: #fff !important; }
+  .shell { max-width: none !important; padding: 0 !important; }
+
+  /* Screen chrome that never belongs on paper. */
+  .tab-bar, #staff-btn, #staff-pin, #ctn-copy, .print-btn,
+  #bldg-scroll-top, #btn-top-down, #btn-bottom-up,
+  #mini-matrix-card, #bldg-mobile-note { display: none !important; }
+
+  #dmg, #cs, #ctn, #bldg { display: none !important; }
+  body.print-ctn  #ctn  { display: block !important; }
+  body.print-bldg #bldg { display: block !important; }
+  body.print-ctn.print-bldg #bldg { break-before: page; }
+
+  #print-head, .print-sec { display: block !important; }
+  #print-head { font-size: 9pt; color: #555; margin: 2px 0 10px; }
+  #print-head span + span::before { content: " \00b7 "; }
+  .print-sec {
+    font-size: 11pt; font-weight: 700; letter-spacing: .02em;
+    margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1.5px solid #333;
+  }
+
+  /* ── Container schedule ─────────────────────────────────────
+     Portrait letter is ~748 CSS px inside the margins, just above the 700px
+     mobile breakpoint, so class-based column hiding stays off. Re-assert it
+     anyway, then restore staff-only columns exactly as the current view has
+     them - that is what makes the printout mirror the screen. */
+  #ctn th, #ctn td { display: table-cell !important; }
+  #ctn .staff-col { display: none !important; }
+  body.staff-mode #ctn .staff-col { display: table-cell !important; }
+
+  #sum-row { flex-wrap: wrap !important; gap: 8px !important; break-inside: avoid; }
+  #sum-row > * { flex: 1 1 210px !important; min-width: 0 !important; }
+  .route-pipeline { break-inside: avoid; overflow: visible !important; }
+  #ctn .tw { overflow: visible !important; }
+  #ctn table { font-size: 7.2pt !important; }
+  #ctn thead { display: table-header-group; }
+  #ctn tbody tr { break-inside: avoid; }
+  #ctn th, #ctn td { padding: 3px 4px !important; }
+  .note-bar { break-inside: avoid; }
+
+  /* ── Building matrix ────────────────────────────────────────
+     Scaled onto a single sheet - 11x17 when letter would shrink it too far.
+     transform, not zoom: zoom confuses pagination. */
+  /* Matrix-only print: every pixel above the grid comes straight out of the
+     matrix scale, so drop the brand strip and tighten the topbar (~95px back). */
+  body.print-bldg:not(.print-ctn) .shell > div:first-child { display: none !important; }
+  body.print-bldg:not(.print-ctn) .topbar { margin-bottom: 4px !important; padding-bottom: 0 !important; }
+  body.print-bldg:not(.print-ctn) .topbar img { height: 30px !important; }
+  body.print-bldg:not(.print-ctn) #print-head { margin: 0 0 6px !important; }
+  body.print-bldg:not(.print-ctn) .print-sec { margin-bottom: 5px !important; }
+  #bldg .leg { break-inside: avoid; margin-bottom: 8px !important; }
+  #bldg-grid { overflow: visible !important; display: block !important; }
+  #bldg-grid > table { display: none !important; }
+
+  #print-bldg { display: block !important; }
+  /* The frozen floor column is a scrolling affordance, and sticky positioning
+     derails pagination. */
+  #print-bldg .bm-floor-lbl,
+  #print-bldg thead th:first-child {
+    position: static !important; box-shadow: none !important;
+  }
+  /* The wrapper carries the SCALED footprint. A bare transform leaves the
+     original 2784px box in the layout and spills blank pages after it. */
+  .print-bm-scale { break-inside: avoid; overflow: hidden; }
+  .print-bm-scale > table { margin: 0 !important; }
+}
+/* ===== LOOK-V2 START (options 1, 2, 3, 7). To revert: delete everything from here to LOOK-V2 END. ===== */
+/* 1. Square corners instead of rounded cards and pills (circles/dots left alone) */
+:root { --radius: 2px; --radius-lg: 2px; }
+.mc, .tw, .tabs, .tab, .route-pipeline, .date-pill, .bdg, .badge, .extra-tag, .bmp-pill, .btn-submit, .btn-export, .mm-btn,
+[style*="border-radius:var(--radius-lg)"], [style*="border-radius: var(--radius-lg)"], [style*="border-radius:var(--radius)"],
+[style*="border-radius:99px"], [style*="border-radius: 99px"], [style*="border-radius:20px"],
+[style*="border-radius:8px"], [style*="border-radius: 8px"], [style*="border-radius:6px"], [style*="border-radius: 6px"] { border-radius: 2px !important; }
+/* 2. Copy / print / view buttons as plain text links; status badges stay as square tags */
+#ctn-copy, .print-btn, #staff-btn { background: none !important; border: none !important; border-radius: 0 !important; padding: 2px 4px !important; text-decoration: underline; text-underline-offset: 3px; }
+/* 3. Normal-case headings instead of tiny spaced-out capitals (table headers unchanged) */
+.mc .lbl, .rp-name, div[style*="text-transform:uppercase"] { text-transform: none !important; letter-spacing: normal !important; }
+.mc .lbl { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.rp-name { font-size: 11px; }
+div[style*="text-transform:uppercase"][style*="font-size:10px"] { font-size: 13px !important; font-weight: 700 !important; color: var(--text) !important; }
+/* 7. Denser tables, more space between sections (desktop screens only; phone and print unchanged) */
+@media screen and (min-width: 900px) {
+  td { padding: 5px 8px; }
+  th { padding-left: 8px; padding-right: 8px; }
+  .mc { padding: 10px 12px; }
+  .metrics, .route-pipeline { margin-bottom: 28px; }
+  .tw { margin-bottom: 24px; }
+}
+/* ===== LOOK-V2 END ===== */
+/* ===== LOOK-V2D START (option 9). To revert: restore the .bak-lookv2d backup (the ETA note was also moved below the table). ===== */
+/* 9. Notes as plain small text under the table, no box */
+.eta-note, .note-bar { background: none !important; border: none !important; border-radius: 0 !important; padding: 2px 0 !important; margin: 0 0 6px !important; font-size: 11px; color: var(--text-3); text-align: left; }
+.eta-note { color: #D01C1F !important; text-align: center !important; }   /* ETA note sits above the table, in the site's red */
+/* ===== LOOK-V2D END ===== */
+/* ===== DESLOP START (Oct 22 de-slop list). Revert: restore *.bak-deslop ===== */
+/* G5: tabs as separate bordered buttons; the active one is filled */
+.tabs { background: none !important; border: none !important; padding: 0 !important; gap: 6px !important; }
+.tab, .tab-bar .tabs .tab { background: var(--surface) !important; border: 1px solid var(--border) !important; border-radius: 2px !important; padding: 6px 14px !important; color: var(--text-2) !important; }
+.tab:hover { border-color: var(--accent) !important; color: var(--text) !important; }
+.tab.on, .tab-bar .tabs .tab.on { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; font-weight: 600 !important; }
+/* C4: no status dot before CTN # (status column already says it) */
+#ctn td.c-num .dot { display: none !important; }
+/* C7: normal text colour in the schedule instead of light grey */
+#ctn tbody td[style*="color:var(--text-3)"] { color: var(--text) !important; }
+/* C9: next-up row keeps its fill, loses the left accent bar */
+#ctn tbody tr.next-up-row > td:first-child { box-shadow: none !important; }
+/* D2: field labels in normal case */
+#dmg label { text-transform: none !important; letter-spacing: normal !important; font-size: 11px !important; }
+/* D4: report date as plain text */
+#dmg .date-pill { background: none !important; border: none !important; padding: 0 !important; color: var(--text) !important; font-weight: 600 !important; }
+/* Mobile unit numbers: phone browsers (iOS Safari, Chrome Android) auto-enlarge text in wide
+   table columns such as the unit lists. Turn that "text autosizing" off so the sizes set here are used. */
+html { -webkit-text-size-adjust: 100%; -moz-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Schedule tables: one line per row on both sites (scroll sideways for long unit lists) */
+#ctn .tw td { white-space: nowrap; }
+/* BOOK flag next to the delivery date: outline tag, same height as the date text, tapered right end */
+.book-tag { display: inline-block; line-height: 0; cursor: pointer; vertical-align: -2px; margin: 0 4px 0 5px; }
+.book-tag:focus { outline: none; }
+.book-tag svg { display: block; overflow: visible; }
+.book-tag .bt-o { fill: var(--accent); }
+.book-tag .bt-i { fill: #fff; }
+.book-tag path { fill: var(--accent); }
+/* Container codes in bold */
+#ctn .tw td.c-code { font-weight: 600; }
+/* ===== DESLOP END ===== */
+/* +EXTRA shortens to +E on phones */
+.extra-tag .x-short { display: none; }
+@media (max-width: 700px) { .extra-tag .x-full { display: none; } .extra-tag .x-short { display: inline; } }
+/* BOOK tag in the Next Up card, sized to the date line */
+.book-tag.nu-book { vertical-align: -2px; margin: 0 4px 0 6px; }
+/* PIN pop-up on phones: 16px field (no iOS zoom), big buttons */
+#pin-sheet { display: none; position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,.35);
+  align-items: flex-start; justify-content: center; padding-top: 18vh; }
+#pin-sheet.open { display: flex; }
+#pin-sheet .ps-card { width: min(260px, calc(100% - 32px)); box-sizing: border-box; background: var(--surface, #fff);
+  border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+#pin-sheet #staff-pin { display: block !important; width: 100%; box-sizing: border-box; margin: 0 0 12px;
+  font-size: 16px; padding: 10px 12px; border-radius: 8px; letter-spacing: .2em; }
+#pin-sheet #staff-pin:focus { outline: none; border-color: var(--accent); }
+#pin-sheet .ps-btns { display: flex; gap: 8px; }
+#pin-sheet .ps-btns button { flex: 1; height: 40px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600;
+  border: 1px solid var(--border); background: var(--surface, #fff); color: var(--text); }
+#pin-sheet .ps-btns .ps-cancel { flex: 0 0 48px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+#pin-sheet .ps-btns .ps-go { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media print { #pin-sheet { display: none !important; } }
+/* Phones: drop Transit Performance and the Container Status ring to cut scrolling */
+@media (max-width: 700px) { .m-hide { display: none !important; } }
+/* Copy icon in the Next Up card header */
+#nu-copy { display: inline-flex; align-items: center; justify-content: center; padding: 2px; margin: -2px;
+  border: 0; background: none; color: var(--text-3); cursor: pointer; }
+#nu-copy:hover, #nu-copy.done { color: var(--text); }
+#nu-copy:focus { outline: none; }
+@media print { #nu-copy { display: none !important; } }
+/* Desktop: Next Up capped so it doesn't stretch; Unit Status card takes the spare width */
+@media (min-width: 701px) and (min-height: 561px) {
+  #sum-row #next-up-card { flex: 0 1 460px !important; min-width: 0 !important; }
+  #sum-row #mini-matrix-card { flex: 1 1 auto !important; }
+}
+/* Service order schedule (Damages/Service Orders tab) */
+#so-sched thead th { background: var(--surface); color: var(--text); border-bottom: 2px solid var(--border); }
+#so-sched td { white-space: nowrap; font-size: 10px; }
+#so-sched td.so-num { font-weight: 700; font-size: 11px; }
+#so-sched .tw { overflow-x: auto; }
+#so-sched tr.so-closed > td:not(.so-sts) { opacity: .5; }
+#so-sched tr.so-ccm > td { font-weight: 700; }
+/* ===== FI BOARD START (site layout for the FI Loading Board; the 111 Wall house style above is overridden here) ===== */
+:root {
+  --page: #ECEBE7; --app: #FFFFFF; --line: #ECEBE7; --line-2: #DEDCD6; --head: #F7F6F3; --band: #FAFAF8;
+  --ink: #1C1B18; --ink-2: #4B4840; --ink-3: #8B8680;
+  --fi: #1F4E79; --fi-lt: #D8EDFC; --fi-xlt: #F2F8FD; --hd-dk: #2D2C28;
+  --now: #FF0000; --wk: #FFE699; --due: #C00000; --due-lt: #FBE9E9;
+  --accent: #1C1B18; --accent-dk: #1C1B18;
+}
+body { background: var(--page); color: var(--ink); }
+.page { padding: 12px 12px 40px; }
+.app { max-width: 1640px; margin: 0 auto; background: var(--app); border-radius: 18px; padding: 18px 20px 30px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 30px rgba(0,0,0,.05); }
+
+/* Top bar: brand | pill navigation | date */
+.app-top { display: flex; align-items: center; gap: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand img { height: 42px; width: 42px; object-fit: contain; flex-shrink: 0; }
+.brand-t { font-size: 16px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+.brand-t span { font-weight: 400; color: var(--ink-3); }
+.brand-s { font-size: 11px; color: var(--ink-3); margin-top: 1px; white-space: nowrap; }
+.brand-u { font-size: 11px; color: var(--ink-3); margin-top: 1px; white-space: nowrap; }
+.pnav { display: flex; gap: 2px; padding: 4px; background: var(--head); border: 1px solid var(--line); border-radius: 999px; margin: 0 auto; }
+.pnav button { font: inherit; font-size: 12px; font-weight: 600; color: var(--ink-2); background: none; border: 0; border-radius: 999px; padding: 7px 16px; cursor: pointer; white-space: nowrap; }
+.pnav button:hover { color: var(--ink); background: #EDECE8; }
+.pnav button.on { background: var(--ink); color: #fff; }
+.app-right { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+.app-right img { height: 30px; object-fit: contain; }
+.wk-box { background: var(--ink); color: #fff; border-radius: 12px; padding: 7px 16px 8px; text-align: center; line-height: 1.15; }
+.wk-box .wk-n { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.wk-box .wk-r { font-size: 11px; color: #C9C7C1; margin-top: 2px; white-space: nowrap; }
+
+/* Page heading */
+.hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 24px 0 18px; }
+.hero h2 { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.hero-sub { font-size: 12px; color: var(--ink-3); margin-top: 6px; }
+.hero-sub em { font-style: italic; }
+.seg { display: inline-flex; padding: 3px; background: var(--head); border: 1px solid var(--line); border-radius: 999px; }
+.seg a { font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 6px 14px; border-radius: 999px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.seg a.on { background: var(--app); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+/* Figures strip */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line-2); border-radius: 12px; margin-bottom: 18px; overflow: hidden; }
+.kpi { padding: 14px 18px 15px; border-left: 1px solid var(--line-2); min-width: 0; }
+.kpi:first-child { border-left: 0; }
+.kpi .k-l { font-size: 12px; color: var(--ink-3); font-weight: 600; }
+.kpi .k-v { font-size: 28px; font-weight: 700; letter-spacing: -.02em; margin-top: 4px; line-height: 1.1; }
+.kpi .k-s { font-size: 11px; color: var(--ink-3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi.alert .k-v { color: var(--due); }
+
+/* Table card */
+.card { border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; background: var(--app); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.card-t { font-size: 15px; font-weight: 700; }
+.card-m { font-size: 11px; color: var(--ink-3); }
+.legend { display: flex; align-items: center; gap: 14px; font-size: 11px; color: var(--ink-3); flex-wrap: wrap; }
+.legend i { display: inline-block; vertical-align: -1px; margin-right: 5px; }
+.lg-now { width: 14px; height: 0; border-top: 2px solid var(--now); vertical-align: 3px !important; }
+.lg-wk { width: 4px; height: 11px; background: var(--wk); }
+.fi-chip { display: inline-block; font-size: 10px; font-weight: 700; color: #fff; background: var(--fi); border-radius: 999px; padding: 2px 9px; letter-spacing: .02em; }
+.scroll { overflow-x: auto; }
+.empty-note { padding: 28px 18px; font-size: 13px; color: var(--ink-3); }
+
+.bt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 11px; }
+.bt th, .bt td { padding-left: 7px; padding-right: 7px; }
+.bt th:first-child, .bt td:first-child { padding-left: 14px; }
+.bt th:last-child, .bt td:last-child { padding-right: 14px; }
+.bt thead th { background: var(--hd-dk); color: #E8E6E1; font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; white-space: normal; line-height: 1.25; vertical-align: bottom; padding-top: 10px; padding-bottom: 11px; border-bottom: 0; }
+.bt thead tr.grp th { padding-top: 12px; padding-bottom: 4px; font-size: 12px; font-weight: 700; color: #fff; }
+.bt thead th.fi, .bt thead tr.grp th.g-fi { background: var(--fi); color: #fff; }
+.bt td.fi1 { border-left: 2px solid var(--fi); }
+.bt td { white-space: nowrap; font-size: 11px; color: var(--ink); padding-top: 11px; padding-bottom: 11px; border-bottom: 1px solid var(--line); vertical-align: top; background: var(--app); }
+.bt tbody tr:last-child td { border-bottom: 0; }
+.bt tr.band > td { background: var(--band); }
+.bt tbody tr:hover > td { background: #F3F2EE; }
+.bt tr.cur > td:first-child { box-shadow: inset 4px 0 0 var(--wk); }
+.bt tr.now > td { border-top: 2px solid var(--now); }
+.bt tr.out > td { color: #BFBFBF; }
+.bt tr.old > td { color: #A6A6A6; }
+.bt tr.out .pill, .bt tr.old .pill { opacity: .5; }
+.bt tr.del > td:not(.c-st) { opacity: .5; }
+.bt td.b { font-weight: 600; }
+.bt td.num, .bt th.num { text-align: right; }
+.bt td.wrap { white-space: pre-line; min-width: 180px; max-width: 320px; line-height: 1.5; font-size: 10.5px; color: var(--ink-2); }
+.bt td.wrap-s { white-space: pre-line; min-width: 70px; max-width: 150px; line-height: 1.5; font-size: 10.5px; }
+.bt td.wrap-xs { white-space: normal; min-width: 48px; max-width: 80px; line-height: 1.5; }
+.bt .ul-lbl { font-weight: 700; color: var(--ink); }
+.bt td.fi-key { color: var(--fi); font-weight: 700; }
+.bt td.fi-dim { color: var(--ink-3); }
+
+/* Pills */
+.pill { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 9px; border-radius: 999px; letter-spacing: .02em; min-width: 42px; text-align: center; line-height: 1.5; }
+.ls { display: inline-block; font-size: 11px; color: var(--ink-2); }
+.ls-due { font-size: 10px; font-weight: 700; color: var(--due); background: var(--due-lt); border-radius: 999px; padding: 2px 9px; }
+.ls-locked { font-weight: 700; color: var(--ink); }
+
+/* Sticky Project / CTN when the table scrolls sideways */
+.scroll.pinned .bt .stk { position: sticky; z-index: 1; }
+.scroll.pinned .bt thead th.stk { box-shadow: 1px 0 0 var(--hd-dk); }
+.bt thead th.stk { z-index: 2; }
+.scroll.scrolled .bt .stk-end { box-shadow: 6px 0 6px -4px rgba(0,0,0,.10); }
+.scroll.scrolled .bt tr.cur > td.stk-end:first-child { box-shadow: inset 4px 0 0 var(--wk), 6px 0 6px -4px rgba(0,0,0,.10); }
+
+/* Job orders */
+.bt tr.closed > td:not(.c-st) { opacity: .5; }
+
+.foot { margin-top: 14px; font-size: 11px; color: var(--ink-3); }
+
+@media (max-width: 1180px) {
+  .app-top { flex-wrap: wrap; }
+  .pnav { order: 3; margin: 0; width: 100%; overflow-x: auto; border-radius: 12px; }
+  .app-right { margin-left: auto; }
+}
+@media (max-width: 700px) {
+  .page { padding: 0; }
+  .app { border-radius: 0; padding: 14px 12px 24px; box-shadow: none; }
+  .brand-s, .brand-t span, .app-right img { display: none; }
+  .wk-box { padding: 5px 10px 6px; }
+  .wk-box .wk-n { font-size: 16px; }
+  .brand-t { font-size: 14px; white-space: normal; }
+  .pnav button { padding: 7px 12px; }
+  .hero { margin: 16px 0 12px; }
+  .hero h2 { font-size: 24px; }
+  .kpis { grid-template-columns: 1fr 1fr; }
+  .kpi { padding: 10px 12px; }
+  .kpi:nth-child(3) { border-left: 0; }
+  .kpi:nth-child(n+3) { border-top: 1px solid var(--line-2); }
+  .kpi .k-v { font-size: 22px; }
+  .bt .m-off { display: none; }
+  .bt th:first-child, .bt td:first-child { padding-left: 12px; }
+  .card-head { padding: 12px; }
+}
+@media print { .seg, .pnav { display: none !important; } .app { box-shadow: none; } }
+/* ===== FI BOARD END ===== */
+/* ===== COOL LOOK (cool grey palette, rounded shapes, tabs in a toolbar under the page title) ===== */
+:root { --page: #D6DCE3; --app: #EEF1F5; --line: #E3E8EE; --line-2: #CDD5DE; --head: #E5E9EF; --band: #F6F8FA; --hd-dk: #262D36; --ink: #161B22; --ink-2: #434C58; --ink-3: #747E8B; --due: #C00000; --due-lt: #FBE7E7; }
+.app { padding: 20px 18px 34px; box-shadow: 0 1px 2px rgba(20,30,45,.06), 0 10px 34px rgba(20,30,45,.08); }
+.app-top { justify-content: space-between; border-bottom-color: var(--line-2); padding-bottom: 16px; }
+.wk-box { background: var(--ink); border-radius: 12px; padding: 8px 18px 9px; }
+.wk-box .wk-n { font-size: 22px; }
+.wk-box .wk-r { color: #AEB8C4; }
+.hero { margin: 28px 0 16px; }
+.hero h2 { font-size: 38px; font-weight: 700; letter-spacing: -.025em; }
+/* Toolbar: tabs left, week filter right */
+.hero { align-items: flex-end; }
+.hero .pnav { order: 0; margin: 0 0 4px; background: #FFFFFF; border: 1px solid var(--line-2); }
+.head-r { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.pnav button { color: var(--ink-2); }
+.pnav button:hover { background: var(--head); color: var(--ink); }
+.pnav button.on { background: var(--ink); color: #fff; }
+.seg { background: #FFFFFF; border-color: var(--line-2); }
+.seg a.on { background: var(--ink); color: #fff; box-shadow: none; }
+/* Figures */
+.kpis { border-color: var(--line-2); border-radius: 14px; background: #FFFFFF; margin-bottom: 20px; }
+.kpi { border-left-color: var(--line); padding: 16px 22px 18px; }
+.kpi .k-l { font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: none; letter-spacing: 0; }
+.kpi .k-v { font-size: 34px; font-weight: 700; letter-spacing: -.02em; margin-top: 6px; color: var(--ink); }
+.kpi.alert .k-v { color: var(--due); }
+/* Table card: header inset from the card edge */
+.card { border-color: var(--line-2); border-radius: 14px; background: #FFFFFF; }
+.card-head { border-bottom: 0; padding: 16px 20px 12px; }
+.card-t { font-size: 17px; font-weight: 700; }
+.scroll { margin: 0 8px 8px; border-radius: 0; border-left: 1px solid var(--line-2); border-right: 2px solid var(--fi); }
+.bt td { background: #FFFFFF; }
+.bt tbody tr:hover > td { background: #EEF2F6; }
+.bt tbody tr:last-child td { border-bottom: 0; }
+.bt tr.cur > td:first-child { box-shadow: inset 4px 0 0 var(--now); }
+.scroll.scrolled .bt tr.cur > td.stk-end:first-child { box-shadow: inset 4px 0 0 var(--now), 6px 0 6px -4px rgba(0,0,0,.10); }
+.lg-wk { background: var(--now); }
+@media (max-width: 700px) {
+  .app { padding: 14px 12px 24px; }
+  .hero { margin: 18px 0 12px; }
+  .hero h2 { font-size: 28px; }
+  .hero .pnav { width: 100%; overflow-x: auto; }
+  .kpi { padding: 12px; }
+  .kpi .k-v { font-size: 26px; }
+  .scroll { margin: 0 8px 8px; }
+}
+/* Job orders: neutral FI status pill, second card spacing */
+.pill-n { background: #EEF1F5; color: var(--ink); border: 1px solid var(--line-2); font-weight: 700; }
+.card-2 { margin-top: 20px; }
+/* ===== MIDNIGHT BACKGROUND (light cards on midnight blue, see-through panel; Concerto table header stays grey) ===== */
+:root { --g-page: #0B1424; --g-app: rgba(255,255,255,.055); --hd-dk: #262D36; }
+body { background: var(--g-page); }
+.app { background: var(--g-app); box-shadow: none; border: 1px solid rgba(255,255,255,.08); }
+.app-top { border-bottom-color: rgba(255,255,255,.14); }
+.brand img, .app-right img { filter: invert(1); }
+.brand-t { color: #fff; } .brand-t span, .brand-s, .brand-u { color: rgba(255,255,255,.62); }
+.hero h2 { color: #fff; } .hero-sub { color: rgba(255,255,255,.62); }
+.wk-box { background: #FFFFFF; color: var(--g-page); }
+.wk-box .wk-r { color: #5C6380; }
+.hero .pnav { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.16); }
+.hero .pnav button { color: rgba(255,255,255,.78); }
+.hero .pnav button:hover { background: rgba(255,255,255,.12); color: #fff; }
+.hero .pnav button.on { background: #fff; color: var(--g-page); }
+.kpis, .card { border-color: transparent; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+/* ===== LIGHT PAGE WITH A MIDNIGHT TOP BAND - figures straddle the band, tables sit on light grey ===== */
+body { background: #FFFFFF; }
+.page { padding: 0; }
+.app { max-width: none; border-radius: 0; border: 0; padding: 20px 28px 34px;
+  min-height: 100vh;
+  background: linear-gradient(to bottom, #0B1424 0, #0B1424 215px, #FFFFFF 300px, #FFFFFF 100%); }
+.app-top { max-width: 1600px; margin: 0 auto; }
+#panels { max-width: 1600px; margin: 0 auto; }
+.kpis { box-shadow: 0 4px 16px rgba(11,20,36,.18); }
+.card { box-shadow: 0 1px 3px rgba(11,20,36,.10); border: 1px solid #D5DCE5; }
+.card-2 { margin-top: 20px; }
+/* ===== POLISH (Dec 2): header stays on screen, tabular numbers, soft pills, project tags, Lock due card, white 210 logo, FI placeholders ===== */
+.scroll { max-height: calc(100vh - 120px); overflow: auto; }
+.bt thead th { position: sticky; top: 0; z-index: 3; }
+.scroll.pinned .bt thead th.stk { z-index: 4; }
+.bt, .kpis, .wk-box { font-variant-numeric: tabular-nums; }
+.bt .sub-wk { display: block; font-size: 10px; color: var(--ink-3); font-weight: 400; margin-top: 1px; }
+.app-right img.logo-210w { filter: none; height: 34px; }
+.bt .none { color: #B9C1CB; }
+.bt .fill { color: #C00000; font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+/* Load week first (highlighted), planned load date under it */
+.bt .wk-hl { display: block; font-weight: 700; color: var(--ink); }
+.bt .sub-dt { display: block; font-size: 10.5px; color: var(--ink-2); margin-top: 3px; }
+/* wide columns for client notes and FI notes */
+.bt td.wrap-n { white-space: pre-line; min-width: 230px; max-width: 320px; line-height: 1.5; font-size: 11px; }
+
+/* ===== WIDE NOTES (client notes and FI notes hold a full sentence; smaller table text so nothing scrolls sideways at 1440) ===== */
+.bt td.wrap-n { white-space: pre-line; min-width: 186px; max-width: 260px; line-height: 1.45; font-size: 10px; }
+.bt td { font-size: 10px; }
+.bt td.wrap { min-width: 140px; font-size: 9.5px; }
+.bt th, .bt td { padding-left: 5px; padding-right: 5px; }
+.bt thead th { font-size: 10px; }
+.app { padding-left: 20px; padding-right: 20px; }
+.scroll { margin: 0 6px 6px; }
+/* ===== CONDENSED COLUMNS: short columns shrink to their content; the spare width goes to Units (and Actually Loaded) ===== */
+.bt.ctn-t th, .bt.ctn-t td { width: 1px; }
+.bt.ctn-t th.k-units, .bt.ctn-t td.k-units { width: 60%; }
+.bt.ctn-t th.k-actual, .bt.ctn-t td.k-actual { width: 40%; }
+.bt.ctn-t td.wrap { max-width: none; }
+.bt.ctn-t th, .bt.ctn-t td { padding-left: 4px; padding-right: 4px; }
+.bt.ctn-t td.wrap-n { min-width: 170px; }
+.bt.ctn-t th:first-child, .bt.ctn-t td:first-child { padding-left: 10px; }
+.bt.ctn-t th:last-child, .bt.ctn-t td:last-child { padding-right: 10px; }
+/* ===== VERTICAL HEADERS on narrow columns, so the width goes to Units ===== */
+.bt thead th.vh { vertical-align: bottom; text-align: left; padding-left: 3px; padding-right: 3px; }
+.bt thead th.vh > span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; display: inline-block; line-height: 1.1; }
+.bt.ctn-t td.wrap-xs { min-width: 30px; }
+.bt.ctn-t td.k-cnotes { min-width: 180px; max-width: 260px; }
+.bt.ctn-t th.k-units, .bt.ctn-t td.k-units { width: 64%; }
+.bt.ctn-t th.k-actual, .bt.ctn-t td.k-actual { width: 36%; }
+/* ===== LOCK INFO GROUP (shared by Concerto and Friul Intagli): own header colour and a border on its left ===== */
+.bt thead th.g-lk, .bt thead th.lk { background: #2B4560; color: #fff; }
+.bt th.lk1, .bt td.lk1 { border-left: 2px solid #2B4560; }
+
+/* ===== HEADERS: CONCERTO + LOCK INFO SAME DARK GREY ===== */
+.bt thead th.g-lk, .bt thead th.lk { background: var(--hd-dk); color: #fff; }
+.bt th.lk1, .bt td.lk1 { border-left: 1px solid #A9B2BD; }
+
+/* LOCK STATUS: two-line wrap */
+.bt.ctn-t td.k-lockstat { white-space: normal; }
+.bt.ctn-t td.k-lockstat .ls-due { display: inline-block; line-height: 1.25; padding: 2px 6px; border-radius: 6px; }
+
+/* KPI STRIP SPLIT INTO SEPARATE CARDS (no dividers) */
+.kpis { gap: 14px; background: transparent; border: 0; box-shadow: none; overflow: visible; border-radius: 0; }
+.kpi, .kpi:first-child, .kpi:nth-child(3), .kpi:nth-child(n+3) { border: 0; background: #FFFFFF; border-radius: 14px; box-shadow: 0 4px 16px rgba(11,20,36,.18); }
+
+/* WEEK BREAKER ROWS (no banding) */
+.bt tr.band > td { background: #FFFFFF; }
+.bt tr.wkrow > td { background: #F1F3F6 !important; padding-top: 7px; padding-bottom: 7px; font-size: 11px; color: var(--ink-2); border-bottom: 1px solid var(--line-2); border-left: 0 !important; box-shadow: none !important; }
+.bt tr.wkrow > td b { color: var(--ink); font-weight: 700; letter-spacing: .02em; }
+.bt tr.wkrow > td span { margin-left: 10px; font-weight: 600; }
+.bt tr.wkrow.cur > td { background: #FBEAEA !important; }
+.bt tr.wkrow.cur > td b, .bt tr.wkrow.cur > td span { color: var(--due); }
+.bt tr.now > td { border-top: 0; }
+
+/* TABLES STRAIGHT ON THE WHITE PAGE (no rounded card) */
+.card:has(.bt), .card-2 { background: transparent; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+.card:has(.bt) .card-head, .card-2 .card-head { padding: 18px 0 10px; }
+.card:has(.bt) .scroll { margin: 0; border-bottom: 1px solid var(--line-2); }
+
+/* HEADERS: black Concerto + Lock Info, lighter Friul Intagli blue, rounded top corners */
+:root { --hd-dk: #111214; --fi: #5985C3; }
+.bt td.fi-key { color: #5985C3; }
+.card:has(.bt) .scroll { border-radius: 10px 10px 0 0; }
+
+/* NO RED ROW MARKER (the week breaker row marks this week) */
+.bt tr.cur > td:first-child, .scroll.scrolled .bt tr.cur > td.stk-end:first-child { box-shadow: none; }
+
+/* WHITE GAP BETWEEN HEADER GROUPS */
+.bt thead th.lk1, .bt thead th.fi1 { border-left: 0; box-shadow: inset 3px 0 0 #FFFFFF; padding-left: 9px; }
+
+/* RED LINE ABOVE THIS WEEK */
+.bt tr.wkrow.cur > td { border-top: 2px solid var(--now); }
+
+/* LOCK SETTINGS ON THE CONTAINERS TITLE LINE */
+.lock-note { font-size: 11px; color: var(--ink-3); }
+
+/* RIGHT BLUE EDGE BREAKS AT THE WEEK ROWS (like the Friul Intagli line) */
+.card:has(.bt) .scroll:has(.ctn-t) { border-right: 0; }
+.bt.ctn-t tbody tr:not(.wkrow) > td:last-child { border-right: 2px solid var(--fi); }
+
+/* TOP HEADER ROW IN CAPITALS */
+.bt thead tr.grp th { text-transform: uppercase; }
+
+/* TITLE-LINE CONTROLS: lock settings as small KPI blocks, square week toggle */
+.lk-kpi { display: flex; gap: 8px; }
+.lk-kpi > div { display: flex; flex-direction: column; justify-content: center; border: 1px solid var(--line-2); border-radius: 8px; padding: 4px 12px; background: #FFFFFF; height: 40px; box-sizing: border-box; }
+.lk-kpi span { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink); line-height: 1.2; }
+.lk-kpi b { font-size: 14px; font-weight: 700; color: var(--ink); line-height: 1.15; }
+.head-r { gap: 8px; }
+.head-r .seg { border-radius: 8px; padding: 3px; height: 40px; box-sizing: border-box; align-items: stretch; border-color: var(--line-2); }
+.head-r .seg a { border-radius: 6px; display: flex; align-items: center; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink); }
+.head-r .seg a.on { background: #111214; color: #FFFFFF; box-shadow: none; }
+
+/* WEEK ROWS: grey right edge to match the left */
+.bt.ctn-t tr.wkrow > td { border-right: 1px solid var(--line-2); }
+
+/* NO CONTAINERS HEADING: controls only, right-aligned */
+.card-head.ctn-head { justify-content: flex-start; padding-top: 0 !important; }
+
+/* week toggle on the left, lock settings on the far right */
+.card-head.ctn-head > .head-r { width: 100%; justify-content: space-between; }
+
+/* FILL IN alerts line up across columns */
+.bt td.await { white-space: nowrap; }
+.bt td.await .fill { display: inline-block; line-height: 14px; vertical-align: top; }
+
+/* Friul Intagli body line sits inside the white gap, in line with the blue header */
+.bt td.fi1 { border-left: 0; box-shadow: inset 3px 0 0 #FFFFFF, inset 5px 0 0 var(--fi); padding-left: 10px; }
+
+/* even gaps: KPI cards -> controls -> table */
+.kpis { margin-bottom: 10px; }
+
+/* CONTAINER # IN BLACK */
+.bt td.fi-key { color: var(--ink) !important; }
+
+/* ROYAL: page band and Friul Intagli header both #14285C */
+:root { --g-page: #14285C; --fi: #14285C; }
+.app { background: linear-gradient(to bottom, #14285C 0, #14285C 215px, #FFFFFF 300px, #FFFFFF 100%); }
+
+/* empty active window: same flat layout as a full board */
+.card:has(.ctn-head) { background: transparent; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+.card:has(.ctn-head) .card-head { padding: 0 0 10px; }
+.card:has(.ctn-head) .empty-note { border: 1px solid var(--line-2); border-radius: 10px; background: #FFFFFF; }
+
+/* PROJECT PAGES: no week rows; red line above the first row of this week */
+.bt.ctn-t:not(:has(tr.wkrow)) tr.now > td { border-top: 2px solid var(--now); }
+
+/* LOCK DUE: plain red text, same as FILL IN */
+.bt.ctn-t td.k-lockstat .ls-due { background: none; border-radius: 0; padding: 0; display: inline; color: var(--due); font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+
+/* HEADER FIXED TO THE PAGE: no inner scroll box, the header sticks to the top of the window */
+.scroll, .card:has(.bt) .scroll { max-height: none; overflow: visible; }
+.bt thead tr.grp th:first-child { border-top-left-radius: 10px; }
+.bt thead tr.grp th:last-child { border-top-right-radius: 10px; }
+
+/* small one-line note under a column header */
+.bt thead th .h-sub { display: block; font-size: 10px; font-weight: 400; letter-spacing: 0; white-space: nowrap; opacity: .85; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="page"><div class="app">
+
+<!-- TOP BAR -->
+<header class="app-top">
+  <div class="brand">
+    <img src="logo-lion.png" alt="" onerror="this.style.display='none'">
+    <div>
+      <div class="brand-t">FI Loading Board <span>| Concerto Logistics</span></div>
+      <div class="brand-s">Concerto Millwork Dashboards | for stakeholder communication</div>
+      <div class="brand-u"><em id="updated-stamp"></em></div>
+    </div>
+  </div>
+  <div class="app-right">
+    <img class="logo-210w" src="logo-210-white.png" alt="210 Design House" onerror="this.style.display='none'">
+    <div class="wk-box"><div class="wk-n" id="today-week"></div><div class="wk-r" id="today-range"></div></div>
+  </div>
+</header>
+
+<div id="panels"></div>
+
+</div></div>
+
+<script>
+// DATA_START (auto-generated DEC 7 2026, 1:56 PM from FI Loading Board - Overall Input.xlsx)
+var DATA = {
+  "updated": "DEC 7 2026, 1:56 PM",
+  "window": {"before": 1, "after": 8},
+  "greyBefore": "2026-11-02",
+  "lock": {"ALL": {"weeks": 2, "days": 14}},
+  "tabs": ["10C", "111W", "767", "235E"],
+  "projects": {"10C": {"name": "1010 Church", "tab": "10C"}, "111W": {"name": "111 Wall", "tab": "111W"}, "767": {"name": "767 3rd", "tab": "767"}, "235E": {"name": "235 Emery", "tab": "235E", "empty": "No containers entered yet."}},
+  "containers": [
+    {"project": "111W", "ctn": 1, "status": "D", "wk": "Wk 32", "floors": "3", "units": "301 - 302 - 303 - 304 - 305 - 306 - 307 - 308 - 309 - 310 - 311 - 312 - 313 - 315 - 316 - 317 - 318 - 319 - 320", "planned": "2026-08-06", "due": "2026-07-20", "lockfrom": "2026-07-20", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-08-06", "cntr": "MEDU7973030", "actual": "FLOOR 3: 301 - 302 - 303 - 304 - 305 - 306 - 307 - 308 - 309 - 310 - 311 - 312 - 313 - 315 - 316 - 317 - 318 - 319 - 320", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 3, "status": "D", "wk": "Wk 32", "floors": "3,4", "units": "341 - 342 - 343 - 344 - 345 - 346 - 347 - 348 - 349 - 352 - 353 - 354 - 356 - 357 - 358 - 401 - 402 - 403", "extra": "101 Greenwich Mockup + Missing Parts from #1 #2", "planned": "2026-08-06", "due": "2026-07-20", "lockfrom": "2026-07-20", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-08-06", "cntr": "MSNU8927648", "actual": "FLOOR 3: 341 - 342 - 343 - 344 - 345 - 346 - 347 - 348 - 349 - 352 - 353 - 354 - 356 - 357 - 358\nFLOOR 4: 401 - 402 - 403", "unitsld": 18, "qty": 18},
+    {"project": "111W", "ctn": 2, "status": "D", "wk": "Wk 32", "floors": "3", "units": "321 - 322 - 323 - 324 - 325 - 326 - 327 - 328 - 329 - 330 - 331 - 332 - 333 - 335 - 336 - 337 - 338 - 339 - 340", "planned": "2026-08-07", "due": "2026-07-20", "lockfrom": "2026-07-20", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-08-07", "cntr": "MSDU7213040", "actual": "FLOOR 3: 321 - 322 - 323 - 324 - 325 - 326 - 327 - 328 - 329 - 330 - 331 - 332 - 333 - 335 - 336 - 337 - 338 - 339 - 340", "unitsld": 19, "qty": 19},
+    {"project": "10C", "ctn": 1, "status": "D", "wk": "Week 35", "floors": "10,11", "units": "KITCHENS: 1001 - 1002 - 1003 - 1006 - 1007 - 1008 - 1009 - 1010 - 1011 - 1012 - 1101 - 1102 - 1103 - 1106 - 1108 - 1109\nVANITY 1: 1001 - 1002 - 1003 - 1006 - 1007 - 1008 - 1009 - 1010 - 1011 - 1012 - 1101 - 1102 - 1103 - 1106 - 1107 - 1108\nVANITY 2: 1006 - 1010 - 1012 - 1106", "planned": "2026-08-29", "due": "2026-08-10", "lockfrom": "2026-08-10", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-08-31", "cntr": "MSDU5321045", "actual": "FLOOR 10: 1001 - 1002 - 1003 - 1006 - 1007 - 1008 - 1009 - 1010 - 1011 - 1012\nFLOOR 11: 1101 - 1102 - 1103 - 1106 - 1107 - 1108 - 1109", "unitsld": 17, "qty": 17},
+    {"project": "10C", "ctn": 2, "status": "D", "wk": "Week 36", "floors": "10,11,12,13", "units": "KITCHENS: 1005 - 1110 - 1111 - 1112 - 1201 - 1202 - 1203 - 1206 - 1208 - 1209 - 1210 - 1211 - 1212 - 1301 - 1302 - 1303\nVANITY 1: 1109 - 1110 - 1111 - 1112 - 1201 - 1202 - 1203 - 1206 - 1207 - 1208 - 1209 - 1210 - 1211 - 1212 - 1301 - 1302 - 1303 - 1306\nVANITY 2: 1110 - 1112 - 1206 - 1210 - 1212 - 1306", "planned": "2026-09-03", "due": "2026-08-17", "lockfrom": "2026-08-17", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-09-03", "cntr": "MSMU6104375", "actual": "FLOOR 10: 1005\nFLOOR 11: 1109 - 1110 - 1111 - 1112\nFLOOR 12: 1201 - 1202 - 1203 - 1206 - 1207 - 1208 - 1209 - 1210 - 1211 - 1212\nFLOOR 13: 1301 - 1302 - 1303 - 1306", "unitsld": 17, "qty": 17},
+    {"project": "10C", "ctn": 3, "status": "D", "wk": "Week 37", "units": "KITCHENS: 1004 - 1104 - 1105 - 1204 - 1205 - 1304 - 1305 - 1306 - 1308 - 1309 - 1310 - 1311 - 1312 - 1401 - 1402 - 1403 - 1404\nVANITY 1: 1005 - 1104 - 1105 - 1204 - 1205 - 1304 - 1305 - 1307 - 1308 - 1309 - 1310 - 1311 - 1312 - 1401 - 1402\nVANITY 2: 1004 - 1104 - 1204 - 1304 - 1310 - 1312", "extra": "801 Church Parts Order (J041/26)", "planned": "2026-09-10", "due": "2026-08-24", "lockfrom": "2026-08-24", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-09-10", "cntr": "MSMU8126795", "actual": "FLOOR 10: 1004 - 1005\nFLOOR 11: 1104 - 1105\nFLOOR 12: 1204 - 1205\nFLOOR 13: 1304 - 1305 - 1306 - 1307 - 1308 - 1309 - 1310 - 1311 - 1312\nFLOOR 14: 1401 - 1402 - 1403 - 1404", "unitsld": 18, "qty": 18},
+    {"project": "111W", "ctn": 4, "status": "D", "wk": "Wk 39", "floors": "4", "units": "404 - 405 - 406 - 407 - 408 - 409 - 410 - 411 - 412 - 413 - 414 - 415 - 416 - 417 - 418 - 439 - 440 - 441 - 442", "planned": "2026-09-21", "due": "2026-09-07", "lockfrom": "2026-09-07", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-09-21", "cntr": "ZCSU7544860", "actual": "FLOOR 4: 404 - 405 - 406 - 407 - 408 - 409 - 410 - 411 - 412 - 413 - 414 - 415 - 416 - 417 - 418 - 439 - 440 - 441 - 442", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 5, "status": "D", "wk": "Wk 39", "floors": "4", "units": "419 - 420 - 421 - 422 - 423 - 424 - 425 - 426 - 427 - 428 - 429 - 430 - 431 - 432 - 433 - 434 - 435 - 436 - 437 - 438", "planned": "2026-09-22", "due": "2026-09-07", "lockfrom": "2026-09-07", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-09-22", "cntr": "ZCSU6588890", "actual": "FLOOR 4: 419 - 420 - 421 - 422 - 423 - 424 - 425 - 426 - 427 - 428 - 429 - 430 - 431 - 432 - 433 - 434 - 435 - 436 - 437 - 438", "unitsld": 20, "qty": 20},
+    {"project": "10C", "ctn": 4, "status": "D", "wk": "Week 39", "floors": "14,15", "units": "KITCHENS: 1405 - 1406 - 1408 - 1409 - 1410 - 1411 - 1412 - 1501 - 1502 - 1503 - 1504 - 1505 - 1506 - 1508 - 1509 - 1510\nVANITY 1: 1403 - 1404 - 1405 - 1406 - 1407 - 1408 - 1409 - 1410 - 1411 - 1412 - 1501 - 1502 - 1503 - 1504 - 1505 - 1506 - 1507 - 1508 - 1509\nVANITY 2: 1404 - 1406 - 1410 - 1412 - 1504 - 1506", "extra": "901 Church Parts Order (J042/26)", "planned": "2026-09-23", "due": "2026-09-07", "lockfrom": "2026-09-07", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-09-23", "cntr": "MSCU5445696", "actual": "FLOOR 14: 1403 - 1404 - 1405 - 1406 - 1407 - 1408 - 1409 - 1410 - 1411 - 1412\nFLOOR 15: 1501 - 1502 - 1503 - 1504 - 1505 - 1506 - 1507 - 1508 - 1509 - 1510", "unitsld": 17, "qty": 17},
+    {"project": "10C", "ctn": 5, "status": "D", "wk": "Week 40", "floors": "15,16,17", "units": "KITCHENS: 1511 - 1512 - 1601 - 1602 - 1603 - 1604 - 1605 - 1606 - 1608 - 1609 - 1610 - 1612 - 1701 - 1702 - 1703 - 1704\nVANITY 1: 1510 - 1511 - 1512 - 1601 - 1602 - 1603 - 1604 - 1605 - 1606 - 1607 - 1608 - 1609 - 1610 - 1611 - 1701 - 1702 - 1703 - 1704 - 1705\nVANITY 2: 1510 - 1512 - 1604 - 1606 - 1610 - 1612 - 1704", "planned": "2026-09-29", "due": "2026-09-14", "lockfrom": "2026-09-14", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-09-29", "cntr": "MSBU6761669", "actual": "FLOOR 15: 1510 - 1511 - 1512\nFLOOR 16: 1601 - 1602 - 1603 - 1604 - 1605 - 1606 - 1607 - 1608 - 1609 - 1610 - 1611 - 1612\nFLOOR 17: 1701 - 1702 - 1703 - 1704 - 1705", "unitsld": 16, "qty": 16},
+    {"project": "111W", "ctn": 6, "status": "D", "wk": "Wk 40", "floors": "4,5", "units": "443 - 444 - 445 - 446 - 447 - 448 - 449 - 452 - 453 - 454 - 455 - 456 - 457 - 458 - 501 - 502 - 503 - 504 - 505", "planned": "2026-09-30", "due": "2026-09-14", "lockfrom": "2026-09-14", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-10-01", "cntr": "JXLU6389353", "actual": "FLOOR 4: 443 - 444 - 445 - 446 - 447 - 448 - 449 - 452 - 453 - 454 - 455 - 456 - 457 - 458\nFLOOR 5: 501 - 502 - 503 - 504 - 505", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 7, "status": "D", "wk": "Wk 40", "floors": "5", "units": "506 - 507 - 508 - 509 - 510 - 511 - 512 - 513 - 514 - 515 - 516 - 517 - 518 - 519 - 520 - 521 - 522 - 523 - 524", "planned": "2026-09-30", "due": "2026-09-14", "lockfrom": "2026-09-14", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-10-01", "cntr": "JXLU6220070", "actual": "FLOOR 5: 506 - 507 - 508 - 509 - 510 - 511 - 512 - 513 - 514 - 515 - 516 - 517 - 518 - 519 - 520 - 521 - 522 - 523 - 524", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 8, "status": "D", "wk": "Wk 41", "floors": "5", "units": "525 - 526 - 527 - 528 - 529 - 530 - 531 - 532 - 533 - 534 - 535 - 536 - 537 - 538 - 539 - 540 - 541 - 542 - 543", "planned": "2026-10-07", "due": "2026-09-21", "lockfrom": "2026-09-21", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-10-07", "cntr": "ZCSU7360272", "actual": "FLOOR 5: 525 - 526 - 527 - 528 - 529 - 530 - 531 - 532 - 533 - 534 - 535 - 536 - 537 - 538 - 539 - 540 - 541 - 542 - 543", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 9, "status": "D", "wk": "Wk 41", "floors": "5,6", "units": "544 - 545 - 546 - 547 - 548 - 549 - 552 - 553 - 554 - 555 - 556 - 557 - 558 - 601 - 602 - 603 - 604 - 605 - 606", "planned": "2026-10-07", "due": "2026-09-21", "lockfrom": "2026-09-21", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-10-07", "cntr": "JXLU6471841", "actual": "FLOOR 5: 544 - 545 - 546 - 547 - 548 - 549 - 552 - 553 - 553 - 554 - 555 - 556 - 557 - 558\nFLOOR 6: 601 - 602 - 603 - 604 - 605 - 606", "unitsld": 19, "qty": 19},
+    {"project": "10C", "ctn": 6, "status": "PLD", "wk": "Week 42", "floors": "17,18", "units": "KITCHENS: 1705 - 1706 - 1708 - 1709 - 1710 - 1711 - 1712 - 1801 - 1802 - 1803 - 1804 - 1805 - 1806 - 1808 - 1809 - 1810\nVANITY 1: 1706 - 1707 - 1708 - 1709 - 1710 - 1711 - 1712 - 1801 - 1802 - 1803 - 1804 - 1805 - 1806 - 1807 - 1808 - 1809 - 1810 - 1811\nVANITY 2: 1706 - 1710 - 1712 - 1804 - 1806 - 1810", "extra": "Missing Parts from 1004+1008", "planned": "2026-10-13", "due": "2026-09-28", "lockfrom": "2026-09-28", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-10-13", "cntr": "MEDU7951827", "actual": "FLOOR 17: 1705 - 1706 - 1707 - 1708 - 1709 - 1710 - 1711 - 1712\nFLOOR 18: 1801 - 1802 - 1803 - 1804 - 1805 - 1806 - 1807 - 1808 - 1809 - 1810 - 1811", "unitsld": 16, "qty": 16},
+    {"project": "111W", "ctn": 10, "status": "D", "wk": "Wk 42", "floors": "6", "units": "607 - 608 - 609 - 610 - 611 - 612 - 613 - 614 - 615 - 616 - 617 - 618 - 619 - 620 - 621 - 622", "extra": "3rd Floor Doors (Flatpack)", "planned": "2026-10-14", "due": "2026-09-28", "lockfrom": "2026-09-28", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-10-14", "cntr": "GOSU1011597", "actual": "FLOOR 6: 607 - 608 - 609 - 610 - 611 - 612 - 613 - 614 - 615 - 616 - 617 - 618 - 619 - 620 - 621 - 622", "unitsld": 16, "qty": 16},
+    {"project": "111W", "ctn": 11, "status": "D", "wk": "Wk 42", "floors": "6", "units": "623 - 624 - 625 - 626 - 627 - 628 - 629 - 630 - 631 - 632 - 633 - 634 - 635 - 636 - 637 - 638 - 639 - 640 - 641", "planned": "2026-10-14", "due": "2026-09-28", "lockfrom": "2026-09-28", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-10-14", "cntr": "ZCSU6677030", "actual": "FLOOR 6: 623 - 624 - 625 - 626 - 627 - 628 - 629 - 630 - 631 - 632 - 633 - 634 - 635 - 636 - 637 - 638 - 639 - 640 - 641", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 12, "status": "D", "wk": "Wk 43", "floors": "3,6,7", "units": "314 - 334 - 355 - 642 - 643 - 644 - 645 - 646 - 647 - 648 - 649 - 652 - 653 - 654 - 655 - 656 - 657 - 658 - 701 - 702 - 703 - 704", "extra": "J252/26 (Mockup Door Replacements)", "planned": "2026-10-19", "due": "2026-10-05", "lockfrom": "2026-10-05", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-10-19", "cntr": "ZCSU6797904", "actual": "FLOOR 6: 642 - 643 - 644 - 645 - 646 - 647 - 648 - 649 - 652 - 653 - 654 - 655 - 656 - 657 - 658\nFLOOR 7: 701 - 702 - 703 - 704", "unitsld": 19, "qty": 22},
+    {"project": "111W", "ctn": 13, "status": "D", "wk": "Wk 43", "floors": "7", "units": "705 - 706 - 707 - 708 - 709 - 710 - 711 - 712 - 713 - 714 - 715 - 716 - 717 - 718 - 719 - 720 - 721 - 722 - 723", "planned": "2026-10-21", "due": "2026-10-05", "lockfrom": "2026-10-05", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-10-21", "cntr": "ZCSU6760090", "actual": "FLOOR 7: 705 - 706 - 707 - 708 - 709 - 710 - 711 - 712 - 713 - 714 - 715 - 716 - 717 - 718 - 719 - 720 - 721 - 722 - 723", "unitsld": 18, "qty": 19},
+    {"project": "10C", "ctn": 7, "status": "ONR", "wk": "Week 44", "floors": "18,19,20", "units": "KITCHENS: 1811 - 1812 - 1901 - 1902 - 1903 - 1904 - 1905 - 1906 - 1908 - 1909 - 1910 - 1911 - 1912 - 2001 - 2002 - 2003 - 2004\nVANITY 1: 1812 - 1901 - 1902 - 1903 - 1904 - 1905 - 1906 - 1907 - 1908 - 1909 - 1910 - 1911 - 1912 - 2001 - 2002 - 2003\nVANITY 2: 1812 - 1904 - 1906 - 1910 - 1912", "planned": "2026-10-26", "due": "2026-10-12", "lockfrom": "2026-10-12", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-10-26", "cntr": "MSMU7410153", "actual": "FLOOR 18: 1811 - 1812\nFLOOR 19: 1901 - 1902 - 1903 - 1904 - 1905 - 1906 - 1907 - 1908 - 1909 - 1910 - 1911 - 1912\nFLOOR 20: 2001 - 2002 - 2003 - 2004", "unitsld": 17, "qty": 17},
+    {"project": "111W", "ctn": 14, "status": "D", "wk": "Wk 44", "floors": "7", "units": "724 - 725 - 726 - 727 - 728 - 729 - 730 - 731 - 732 - 733 - 734 - 735 - 736 - 737 - 738 - 739 - 740 - 741 - 742", "planned": "2026-10-27", "due": "2026-10-12", "lockfrom": "2026-10-12", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-10-27", "cntr": "ZCSU6896466", "actual": "FLOOR 7: 724 - 725 - 726 - 727 - 728 - 729 - 730 - 731 - 732 - 733 - 734 - 735 - 736 - 737 - 738 - 739 - 740 - 741 - 742", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 15, "status": "D", "wk": "Wk 44", "floors": "7,8", "units": "743 - 744 - 745 - 746 - 747 - 748 - 749 - 752 - 753 - 754 - 755 - 756 - 757 - 758 - 801 - 802 - 803 - 804 - 805", "planned": "2026-10-28", "due": "2026-10-12", "lockfrom": "2026-10-12", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-10-28", "cntr": "TGBU5477394", "actual": "FLOOR 7: 743 - 744 - 745 - 746 - 747 - 748 - 749 - 752 - 753 - 754 - 755 - 756 - 757 - 758\nFLOOR 8: 801 - 802 - 803 - 804 - 805", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 16, "status": "ENR", "wk": "Wk 45", "floors": "8", "units": "806 - 807 - 808 - 809 - 810 - 811 - 812 - 813 - 814 - 815 - 816 - 817 - 818 - 819 - 820 - 821 - 822 - 823 - 824", "planned": "2026-11-03", "due": "2026-10-19", "lockfrom": "2026-10-19", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-11-03", "cntr": "UETU6033467", "actual": "FLOOR 8: 806 - 807 - 808 - 809 - 810 - 811 - 812 - 813 - 814 - 815 - 816 - 817 - 818 - 819 - 820 - 821 - 822 - 823 - 824", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 17, "status": "ENR", "wk": "Wk 45", "floors": "8", "units": "825 - 826 - 827 - 828 - 829 - 830 - 831 - 832 - 833 - 834 - 835 - 836 - 837 - 838 - 839 - 840 - 841 - 842 - 843", "planned": "2026-11-04", "due": "2026-10-19", "lockfrom": "2026-10-19", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-11-04", "cntr": "MSCU5413750", "actual": "FLOOR 8: 825 - 826 - 827 - 828 - 829 - 830 - 831 - 832 - 833 - 834 - 835 - 836 - 837 - 838 - 839 - 840 - 841 - 842 - 843", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 18, "status": "ENR", "wk": "Wk 45", "floors": "8,9", "units": "844 - 845 - 846 - 847 - 848 - 849 - 852 - 853 - 854 - 855 - 856 - 857 - 858 - 901 - 902 - 903 - 904 - 905 - 906", "planned": "2026-11-06", "due": "2026-10-19", "lockfrom": "2026-10-19", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-11-06", "cntr": "MSMU4312111", "actual": "FLOOR 8: 844 - 845 - 846 - 847 - 848 - 849 - 852 - 853 - 854 - 855 - 856 - 857 - 858\nFLOOR 9: 901 - 902 - 903 - 904 - 905 - 906", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 19, "status": "ENR", "wk": "Wk 46", "floors": "9", "units": "907 - 908 - 909 - 910 - 911 - 912 - 913 - 914 - 915 - 916 - 917 - 918 - 919 - 920 - 921 - 922 - 923 - 924 - 925", "planned": "2026-11-10", "due": "2026-10-26", "lockfrom": "2026-10-26", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-11-10", "cntr": "MSDU6770185", "actual": "FLOOR 9: 907 - 908 - 909 - 910 - 911 - 912 - 913 - 914 - 915 - 916 - 917 - 918 - 919 - 920 - 921 - 922 - 923 - 924 - 925", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 20, "status": "ENR", "wk": "Wk 46", "floors": "9", "units": "926 - 927 - 928 - 929 - 930 - 931 - 932 - 933 - 934 - 935 - 936 - 937 - 938 - 939 - 940 - 941 - 942 - 943 - 944", "planned": "2026-11-11", "due": "2026-10-26", "lockfrom": "2026-10-26", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-11-11", "cntr": "FFAU3794550", "actual": "FLOOR 9: 926 - 927 - 928 - 929 - 930 - 931 - 932 - 933 - 934 - 935 - 936 - 937 - 938 - 939 - 940 - 941 - 942 - 943 - 944", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 21, "status": "ENR", "wk": "Wk 46", "floors": "9,10", "units": "945 - 946 - 947 - 948 - 949 - 952 - 953 - 954 - 955 - 956 - 957 - 958 - 1001 - 1002 - 1003 - 1004 - 1005 - 1006 - 1007", "planned": "2026-11-11", "due": "2026-10-26", "lockfrom": "2026-10-26", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-11-11", "cntr": "MSGU6868510", "actual": "FLOOR 9: 945 - 946 - 947 - 948 - 949 - 952 - 953 - 954 - 955 - 956 - 957 - 958\nFLOOR 10: 1001 - 1002 - 1003 - 1004 - 1005 - 1006 - 1007", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 22, "status": "LDD", "wk": "Wk 47", "floors": "10", "units": "1008 - 1009 - 1010 - 1011 - 1012 - 1013 - 1014 - 1015 - 1016 - 1017 - 1018 - 1019 - 1020 - 1021 - 1022 - 1023 - 1024 - 1025 - 1026", "planned": "2026-11-16", "due": "2026-11-02", "lockfrom": "2026-11-02", "lockstat": "Loaded", "filock": "LOCKED", "loaddate": "2026-11-16", "cntr": "MSBU7369708", "actual": "FLOOR 10: 1008 - 1009 - 1010 - 1011 - 1012 - 1013 - 1014 - 1015 - 1016 - 1017 - 1018 - 1019 - 1020 - 1021 - 1022 - 1023 - 1024 - 1025 - 1026", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 23, "status": "LDD", "wk": "Wk 47", "floors": "10", "units": "1027 - 1028 - 1029 - 1030 - 1031 - 1032 - 1033 - 1034 - 1035 - 1036 - 1037 - 1038 - 1039 - 1040 - 1041 - 1042 - 1043 - 1044 - 1045", "planned": "2026-11-17", "due": "2026-11-02", "lockfrom": "2026-11-02", "lockstat": "Loaded", "filock": "LOCKED", "loaddate": "2026-11-17", "cntr": "MSMU8505438", "actual": "FLOOR 10: 1027 - 1028 - 1029 - 1030 - 1031 - 1032 - 1033 - 1034 - 1035 - 1036 - 1037 - 1038 - 1039 - 1040 - 1041 - 1042 - 1043 - 1044 - 1045", "unitsld": 19, "qty": 19},
+    {"project": "10C", "ctn": 8, "status": "ENR", "wk": "Week 47", "floors": "20,21", "units": "KITCHENS: 2005 - 2006 - 2008 - 2009 - 2010 - 2011 - 2012 - 2101 - 2102 - 2103 - 2104 - 2105 - 2106 - 2108 - 2109 - 2110\nVANITY 1: 2005 - 2006 - 2007 - 2008 - 2009 - 2010 - 2011 - 2012 - 2101 - 2102 - 2103 - 2104 - 2105 - 2106 - 2107 - 2108 - 2109 - 2110\nVANITY 2: 2004 - 2006 - 2010 - 2012 - 2104 - 2106 - 2110", "planned": "2026-11-18", "due": "2026-11-02", "lockfrom": "2026-11-02", "lockstat": "Shipped", "filock": "LOCKED", "loaddate": "2026-11-17", "cntr": "JXLU4749430", "actual": "FLOOR 20: 2004 - 2005 - 2006 - 2007 - 2008 - 2009 - 2010 - 2011 - 2012\nFLOOR 21: 2101 - 2102 - 2103 - 2104 - 2105 - 2106 - 2107 - 2108 - 2109 - 2110", "unitsld": 16, "qty": 16},
+    {"project": "111W", "ctn": 24, "status": "LDD", "wk": "Wk 47", "floors": "10, HOIST", "units": "350 - 351 - 450 - 451 - 550 - 551 - 650 - 651 - 1046 - 1047 - 1048 - 1049 - 1052 - 1053 - 1054 - 1055 - 1056 - 1057 - 1058", "planned": "2026-11-18", "due": "2026-11-02", "lockfrom": "2026-11-02", "lockstat": "Loaded", "filock": "LOCKED", "loaddate": "2026-11-18", "cntr": "MSCU5325601", "actual": "FLOOR 3: 350 - 351\nFLOOR 4: 450 - 451\nFLOOR 5: 550 - 551\nFLOOR 6: 650 - 651\nFLOOR 10: 1046 - 1047 - 1048 - 1049 - 1052 - 1053 - 1054 - 1055 - 1056 - 1057 - 1058", "unitsld": 19, "qty": 19},
+    {"project": "10C", "ctn": 9, "status": "LDD", "wk": "Week 48", "floors": "21,22,23", "units": "KITCHENS: 2111 - 2112 - 2201 - 2202 - 2203 - 2204 - 2205 - 2206 - 2208 - 2209 - 2210 - 2211 - 2212 - 2301 - 2302 - 2303\nVANITY 1: 2111 - 2112 - 2201 - 2202 - 2203 - 2204 - 2205 - 2206 - 2207 - 2208 - 2209 - 2210 - 2211 - 2212 - 2301 - 2302 - 2303 - 2304\nVANITY 2: 2112 - 2204 - 2206 - 2210 - 2212 - 2304", "extra": "Aluminum Trim (J333/26)", "planned": "2026-11-23", "due": "2026-11-09", "lockfrom": "2026-11-09", "lockstat": "Loaded", "filock": "LOCKED", "loaddate": "2026-11-23", "cntr": "TIIU4128782", "actual": "FLOOR 21: 2111 - 2112\nFLOOR 22: 2201 - 2202 - 2203 - 2204 - 2205 - 2206 - 2207 - 2208 - 2209 - 2210 - 2211 - 2212\nFLOOR 23: 2301 - 2302 - 2303 - 2304", "unitsld": 16, "qty": 16},
+    {"project": "111W", "ctn": 26, "status": "LDD", "wk": "Wk 48", "floors": "11", "units": "1113 - 1114 - 1115 - 1116 - 1117 - 1118 - 1119 - 1120 - 1121 - 1122 - 1123 - 1124 - 1125 - 1126 - 1127 - 1128 - 1129 - 1130 - 1131", "planned": "2026-11-23", "due": "2026-11-09", "lockfrom": "2026-11-09", "lockstat": "Loaded", "filock": "LOCKED", "loaddate": "2026-11-23", "cntr": "MSNU8178508", "actual": "FLOOR 11: 1113 - 1114 - 1115 - 1116 - 1117 - 1118 - 1119 - 1120 - 1121 - 1122 - 1123 - 1124 - 1125 - 1126 - 1127 - 1128 - 1129 - 1130 - 1131", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 25, "status": "LDD", "wk": "Wk 48", "floors": "11,12", "units": "1101 - 1102 - 1103 - 1104 - 1105 - 1106 - 1107 - 1108 - 1109 - 1110 - 1111 - 1112 - 1153 - 1154 - 1155 - 1156 - 1157 - 1158 - 1201", "planned": "2026-11-24", "due": "2026-11-09", "lockfrom": "2026-11-09", "lockstat": "Loaded", "filock": "LOCKED", "loaddate": "2026-11-24", "cntr": "MSBU8387394", "actual": "FLOOR 11: 1101 - 1102 - 1103 - 1104 - 1105 - 1106 - 1107 - 1108 - 1109 - 1110 - 1111 - 1112 - 1153 - 1154 - 1155 - 1156 - 1157 - 1158\nFLOOR 12: 1201", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 27, "status": "LDD", "wk": "Wk 48", "floors": "11", "units": "1132 - 1133 - 1134 - 1135 - 1136 - 1137 - 1138 - 1139 - 1140 - 1141 - 1142 - 1143 - 1144 - 1145 - 1146 - 1147 - 1148 - 1149 - 1152", "planned": "2026-11-25", "due": "2026-11-09", "lockfrom": "2026-11-09", "lockstat": "Loaded", "filock": "LOCKED", "loaddate": "2026-11-25", "cntr": "MSCU5106265", "actual": "FLOOR 11: 1132 - 1133 - 1134 - 1135 - 1136 - 1137 - 1138 - 1139 - 1140 - 1141 - 1142 - 1143 - 1144 - 1145 - 1146 - 1147 - 1148 - 1149 - 1152", "unitsld": 19, "qty": 19},
+    {"project": "111W", "ctn": 28, "status": "LDG", "wk": "Wk 49", "floors": "12", "units": "1202 - 1203 - 1204 - 1205 - 1206 - 1207 - 1208 - 1209 - 1210 - 1211 - 1212 - 1213 - 1214 - 1215 - 1216 - 1217 - 1218 - 1219", "planned": "2026-11-30", "due": "2026-11-16", "lockfrom": "2026-11-16", "lockstat": "Loading", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 29, "status": "LDG", "wk": "Wk 49", "floors": "12", "units": "1220 - 1221 - 1222 - 1223 - 1224 - 1225 - 1226 - 1227 - 1228 - 1229 - 1230 - 1231 - 1232 - 1233 - 1234 - 1235 - 1236 - 1237 - 1238", "planned": "2026-11-30", "due": "2026-11-16", "lockfrom": "2026-11-16", "lockstat": "Loading", "filock": "OPEN", "qty": 19},
+    {"project": "10C", "ctn": 10, "status": "LDG", "wk": "Week 49", "floors": "23,24", "units": "KITCHENS: 2304 - 2305 - 2306 - 2308 - 2309 - 2310 - 2311 - 2312 - 2401 - 2402 - 2403 - 2404 - 2405 - 2406 - 2408 - 2409\nVANITY 1: 1004 - 1612 - 2004 - 2305 - 2306 - 2307 - 2308 - 2309 - 2310 - 2311 - 2312 - 2401 - 2402 - 2403 - 2404 - 2405 - 2406 - 2407 - 2408 - 2409\nVANITY 2: 2306 - 2310 - 2312 - 2404 - 2406", "planned": "2026-12-02", "due": "2026-11-16", "lockfrom": "2026-11-16", "lockstat": "Loading", "filock": "OPEN", "qty": 16},
+    {"project": "111W", "ctn": 30, "status": "LDG", "wk": "Wk 49", "floors": "7,8,9, HOIST", "units": "750 - 751 - 850 - 851 - 950 - 951 - 1050 - 1051 - 1150 - 1151 - 1239 - 1240 - 1241 - 1242 - 1243 - 1244 - 1245 - 1246 - 1247 - 1248 - 1249 - 1250 - 1251", "planned": "2026-12-02", "due": "2026-11-16", "lockfrom": "2026-11-16", "lockstat": "Loading", "filock": "OPEN", "qty": 23},
+    {"project": "111W", "ctn": 31, "status": "PROJ", "wk": "Wk 50", "floors": "12", "units": "1252 - 1253 - 1254 - 1255 - 1256 - 1257 - 1258", "planned": "2026-12-09", "due": "2026-11-23", "lockfrom": "2026-11-23", "lockstat": "LOCK DUE", "filock": "OPEN", "qty": 6},
+    {"project": "10C", "ctn": 11, "status": "PROJ", "wk": "Week 51", "floors": "24,25,26", "units": "KITCHENS: 2410 - 2411 - 2412 - 2501 - 2502 - 2503 - 2504 - 2505 - 2506 - 2508 - 2509 - 2510 - 2512 - 2601 - 2602 - 2603\nVANITY 1: 2410 - 2411 - 2412 - 2501 - 2502 - 2503 - 2504 - 2505 - 2506 - 2507 - 2508 - 2509 - 2510 - 2511 - 2512 - 2601 - 2602 - 2603\nVANITY 2: 2410 - 2412 - 2504 - 2506 - 2510 - 2512", "planned": "2026-12-16", "due": "2026-11-30", "lockfrom": "2026-11-30", "lockstat": "LOCK DUE", "filock": "OPEN", "qty": 16},
+    {"project": "10C", "ctn": 12, "status": "PROJ", "wk": "Week 52", "floors": "26,27", "units": "KITCHENS: 2604 - 2605 - 2606 - 2608 - 2609 - 2610 - 2611 - 2612 - 2701 - 2702 - 2703 - 2704 - 2705 - 2706 - 2708 - 2709\nVANITY 1: 2604 - 2605 - 2606 - 2607 - 2608 - 2609 - 2610 - 2611 - 2612 - 2701 - 2702 - 2703 - 2704 - 2705 - 2706 - 2707 - 2708 - 2709\nVANITY 2: 2604 - 2606 - 2610 - 2612 - 2704 - 2706", "planned": "2026-12-23", "due": "2026-12-07", "lockfrom": "2026-12-07", "lockstat": "Open", "filock": "OPEN", "qty": 16},
+    {"project": "111W", "ctn": 32, "status": "PROJ", "wk": "Wk 52", "floors": "15", "units": "1501 - 1502 - 1503 - 1504 - 1505 - 1506 - 1507 - 1508 - 1509 - 1510 - 1511 - 1512 - 1513 - 1514 - 1515 - 1516 - 1517 - 1518", "planned": "2026-12-24", "due": "2026-12-07", "lockfrom": "2026-12-07", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 33, "status": "PROJ", "wk": "Wk 52", "floors": "15", "units": "1519 - 1520 - 1521 - 1522 - 1523 - 1524 - 1525 - 1526 - 1527 - 1528 - 1529 - 1530 - 1531 - 1532 - 1533 - 1534 - 1535 - 1536", "planned": "2026-12-24", "due": "2026-12-07", "lockfrom": "2026-12-07", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 34, "status": "PROJ", "wk": "Wk 52", "floors": "15", "units": "1537 - 1538 - 1539 - 1540 - 1541 - 1542 - 1543 - 1544 - 1545 - 1546 - 1547 - 1548 - 1549 - 1550 - 1551 - 1552 - 1553 - 1554", "planned": "2026-12-24", "due": "2026-12-07", "lockfrom": "2026-12-07", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "10C", "ctn": 13, "status": "PROJ", "wk": "Week 2", "floors": "27,28,29", "units": "KITCHENS: 2710 - 2711 - 2712 - 2801 - 2802 - 2803 - 2804 - 2805 - 2806 - 2808 - 2809 - 2810 - 2811 - 2812 - 2901 - 2902\nVANITY 1: 2710 - 2711 - 2712 - 2801 - 2802 - 2803 - 2804 - 2805 - 2806 - 2807 - 2808 - 2809 - 2810 - 2811 - 2812 - 2901 - 2902\nVANITY 2: 2710 - 2712 - 2804 - 2806 - 2810 - 2812", "planned": "2027-01-13", "due": "2026-12-28", "lockfrom": "2026-12-28", "lockstat": "Open", "filock": "OPEN", "qty": 16},
+    {"project": "111W", "ctn": 35, "status": "PROJ", "wk": "Wk 2", "floors": "15,16", "units": "1555 - 1556 - 1557 - 1558 - 1601 - 1602 - 1603 - 1604 - 1605 - 1606 - 1607 - 1608 - 1609 - 1610 - 1611 - 1612 - 1613 - 1614", "planned": "2027-01-14", "due": "2026-12-28", "lockfrom": "2026-12-28", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 36, "status": "PROJ", "wk": "Wk 2", "floors": "16", "units": "1615 - 1616 - 1617 - 1618 - 1619 - 1620 - 1621 - 1622 - 1623 - 1624 - 1625 - 1626 - 1627 - 1628 - 1629 - 1630 - 1631 - 1632", "planned": "2027-01-14", "due": "2026-12-28", "lockfrom": "2026-12-28", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 37, "status": "PROJ", "wk": "Wk 2", "floors": "16", "units": "1633 - 1634 - 1635 - 1636 - 1637 - 1638 - 1639 - 1640 - 1641 - 1642 - 1643 - 1644 - 1645 - 1646 - 1647 - 1648 - 1649 - 1650", "planned": "2027-01-14", "due": "2026-12-28", "lockfrom": "2026-12-28", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "10C", "ctn": 14, "status": "PROJ", "wk": "Week 3", "floors": "29,30", "units": "KITCHENS: 2903 - 2904 - 2905 - 2906 - 2908 - 2909 - 2910 - 2911 - 2912 - 3001 - 3002 - 3003 - 3004 - 3005 - 3006 - 3008\nVANITY 1: 2903 - 2904 - 2905 - 2906 - 2907 - 2908 - 2909 - 2910 - 2911 - 2912 - 3001 - 3002 - 3003 - 3004 - 3005 - 3006 - 3007 - 3008\nVANITY 2: 2904 - 2906 - 2910 - 2912 - 3004 - 3006", "planned": "2027-01-20", "due": "2027-01-04", "lockfrom": "2027-01-04", "lockstat": "Open", "filock": "OPEN", "qty": 16},
+    {"project": "10C", "ctn": 15, "status": "PROJ", "wk": "Week 4", "floors": "30,31,32", "units": "KITCHENS: 3009 - 3010 - 3011 - 3012 - 3101 - 3102 - 3103 - 3104 - 3105 - 3106 - 3108 - 3109 - 3110 - 3111 - 3112 - 3201\nVANITY 1: 3009 - 3010 - 3011 - 3012 - 3101 - 3102 - 3103 - 3104 - 3105 - 3106 - 3107 - 3108 - 3109 - 3110 - 3111 - 3112 - 3201\nVANITY 2: 3010 - 3012 - 3104 - 3106 - 3110 - 3112", "planned": "2027-01-27", "due": "2027-01-11", "lockfrom": "2027-01-11", "lockstat": "Open", "filock": "OPEN", "qty": 16},
+    {"project": "111W", "ctn": 38, "status": "PROJ", "wk": "Wk 4", "floors": "2,16,17", "units": "201 - 1651 - 1652 - 1653 - 1654 - 1655 - 1656 - 1657 - 1658 - 1701 - 1702 - 1703 - 1704 - 1705 - 1706 - 1707 - 1708 - 1709", "planned": "2027-01-28", "due": "2027-01-11", "lockfrom": "2027-01-11", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 39, "status": "PROJ", "wk": "Wk 4", "floors": "17", "units": "1710 - 1711 - 1712 - 1713 - 1714 - 1715 - 1716 - 1717 - 1718 - 1719 - 1720 - 1721 - 1722 - 1723 - 1724 - 1725 - 1726 - 1727", "planned": "2027-01-28", "due": "2027-01-11", "lockfrom": "2027-01-11", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 40, "status": "PROJ", "wk": "Wk 4", "floors": "17", "units": "1728 - 1729 - 1730 - 1731 - 1732 - 1733 - 1734 - 1735 - 1736 - 1737 - 1738 - 1739 - 1740 - 1741 - 1742 - 1743 - 1744 - 1745", "planned": "2027-01-28", "due": "2027-01-11", "lockfrom": "2027-01-11", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "10C", "ctn": 16, "status": "PROJ", "wk": "Week 5", "floors": "32,33", "units": "KITCHENS: 3202 - 3203 - 3204 - 3205 - 3206 - 3208 - 3209 - 3210 - 3211 - 3212 - 3301 - 3302 - 3303 - 3304 - 3305 - 3306\nVANITY 1: 3202 - 3203 - 3204 - 3205 - 3206 - 3207 - 3208 - 3209 - 3210 - 3211 - 3212 - 3301 - 3302 - 3303 - 3304 - 3305 - 3306 - 3307\nVANITY 2: 3204 - 3206 - 3210 - 3212 - 3304 - 3306", "planned": "2027-02-03", "due": "2027-01-18", "lockfrom": "2027-01-18", "lockstat": "Open", "filock": "OPEN", "qty": 16},
+    {"project": "111W", "ctn": 41, "status": "PROJ", "wk": "Wk 5", "floors": "17,18", "units": "1746 - 1747 - 1748 - 1749 - 1750 - 1751 - 1752 - 1753 - 1754 - 1755 - 1756 - 1757 - 1758 - 1801 - 1802 - 1803 - 1804 - 1805", "planned": "2027-02-04", "due": "2027-01-18", "lockfrom": "2027-01-18", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 42, "status": "PROJ", "wk": "Wk 5", "floors": "18", "units": "1806 - 1807 - 1808 - 1809 - 1810 - 1811 - 1812 - 1813 - 1814 - 1815 - 1816 - 1817 - 1818 - 1819 - 1820 - 1821 - 1822 - 1823", "planned": "2027-02-04", "due": "2027-01-18", "lockfrom": "2027-01-18", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 43, "status": "PROJ", "wk": "Wk 5", "floors": "18", "units": "1824 - 1825 - 1826 - 1827 - 1828 - 1829 - 1830 - 1831 - 1832 - 1833 - 1834 - 1835 - 1836 - 1837 - 1838 - 1839 - 1840 - 1841", "planned": "2027-02-04", "due": "2027-01-18", "lockfrom": "2027-01-18", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "10C", "ctn": 17, "status": "PROJ", "wk": "Week 6", "floors": "33,34,35", "units": "KITCHENS: 3308 - 3309 - 3310 - 3312 - 3401 - 3402 - 3403 - 3404 - 3405 - 3406 - 3408 - 3409 - 3410 - 3411 - 3412 - 3501\nVANITY 1: 3308 - 3309 - 3310 - 3311 - 3312 - 3401 - 3402 - 3403 - 3404 - 3405 - 3406 - 3407 - 3408 - 3409 - 3410 - 3411 - 3412 - 3501\nVANITY 2: 3310 - 3312 - 3404 - 3406 - 3410 - 3412", "planned": "2027-02-10", "due": "2027-01-25", "lockfrom": "2027-01-25", "lockstat": "Open", "filock": "OPEN", "qty": 16},
+    {"project": "111W", "ctn": 44, "status": "PROJ", "wk": "Wk 6", "floors": "18,19", "units": "1842 - 1843 - 1844 - 1845 - 1846 - 1847 - 1848 - 1849 - 1850 - 1851 - 1852 - 1853 - 1854 - 1855 - 1856 - 1857 - 1858 - 1901", "planned": "2027-02-11", "due": "2027-01-25", "lockfrom": "2027-01-25", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 45, "status": "PROJ", "wk": "Wk 6", "floors": "19", "units": "1902 - 1903 - 1904 - 1905 - 1906 - 1907 - 1908 - 1909 - 1910 - 1911 - 1912 - 1913 - 1914 - 1915 - 1916 - 1917 - 1918 - 1919", "planned": "2027-02-11", "due": "2027-01-25", "lockfrom": "2027-01-25", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 46, "status": "PROJ", "wk": "Wk 6", "floors": "19", "units": "1920 - 1921 - 1922 - 1923 - 1924 - 1925 - 1926 - 1927 - 1928 - 1929 - 1930 - 1931 - 1932 - 1933 - 1934 - 1935 - 1936 - 1937", "planned": "2027-02-11", "due": "2027-01-25", "lockfrom": "2027-01-25", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 47, "status": "PROJ", "wk": "Wk 7", "floors": "19", "units": "1938 - 1939 - 1940 - 1941 - 1942 - 1943 - 1944 - 1945 - 1946 - 1947 - 1948 - 1949 - 1950 - 1951 - 1952 - 1953 - 1954 - 1955", "planned": "2027-02-18", "due": "2027-02-01", "lockfrom": "2027-02-01", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 48, "status": "PROJ", "wk": "Wk 7", "floors": "19,20", "units": "1956 - 1957 - 1958 - 2001 - 2002 - 2003 - 2004 - 2005 - 2006 - 2007 - 2008 - 2009 - 2010 - 2011 - 2012 - 2013 - 2014 - 2015", "planned": "2027-02-18", "due": "2027-02-01", "lockfrom": "2027-02-01", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 49, "status": "PROJ", "wk": "Wk 7", "floors": "20", "units": "2016 - 2017 - 2018 - 2019 - 2020 - 2021 - 2022 - 2023 - 2024 - 2025 - 2026 - 2027 - 2028 - 2029 - 2030 - 2031 - 2032 - 2033", "planned": "2027-02-18", "due": "2027-02-01", "lockfrom": "2027-02-01", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 1, "status": "PROJ", "wk": "Wk 7", "floors": "8,9", "units": "801 - 802 - 803 - 804 - 805 - 806 - 807 - 808 - 809 - 810 - 901 - 902 - 903 - 904 - 905 - 906 - 907 - 908", "planned": "2027-02-18", "due": "2027-02-01", "lockfrom": "2027-02-01", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 50, "status": "PROJ", "wk": "Wk 8", "floors": "20", "units": "2034 - 2035 - 2036 - 2037 - 2038 - 2039 - 2040 - 2041 - 2042 - 2043 - 2044 - 2045 - 2046 - 2047 - 2048 - 2049 - 2050 - 2051", "planned": "2027-02-25", "due": "2027-02-08", "lockfrom": "2027-02-08", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 51, "status": "PROJ", "wk": "Wk 8", "floors": "20,21", "units": "2052 - 2053 - 2054 - 2055 - 2056 - 2057 - 2101 - 2102 - 2103 - 2104 - 2105 - 2106 - 2107 - 2108 - 2109 - 2110 - 2111 - 2112", "planned": "2027-02-25", "due": "2027-02-08", "lockfrom": "2027-02-08", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 52, "status": "PROJ", "wk": "Wk 8", "floors": "21", "units": "2113 - 2114 - 2115 - 2116 - 2117 - 2118 - 2119 - 2120 - 2121 - 2122 - 2123 - 2124 - 2125 - 2126 - 2127 - 2128 - 2129 - 2130", "planned": "2027-02-25", "due": "2027-02-08", "lockfrom": "2027-02-08", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 2, "status": "PROJ", "wk": "Wk 8", "floors": "9,10,11", "units": "909 - 910 - 1001 - 1002 - 1003 - 1004 - 1005 - 1006 - 1007 - 1008 - 1009 - 1010 - 1101 - 1102 - 1103 - 1104 - 1105 - 1106", "planned": "2027-02-25", "due": "2027-02-08", "lockfrom": "2027-02-08", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 53, "status": "PROJ", "wk": "Wk 9", "floors": "21", "units": "2131 - 2132 - 2133 - 2134 - 2135 - 2136 - 2137 - 2138 - 2139 - 2140 - 2141 - 2142 - 2143 - 2144 - 2145 - 2146 - 2147 - 2148", "planned": "2027-03-04", "due": "2027-02-15", "lockfrom": "2027-02-15", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 54, "status": "PROJ", "wk": "Wk 9", "floors": "21,23", "units": "2149 - 2150 - 2151 - 2152 - 2153 - 2154 - 2155 - 2156 - 2157 - 2301 - 2302 - 2303 - 2304 - 2305 - 2306 - 2307 - 2308 - 2309", "planned": "2027-03-04", "due": "2027-02-15", "lockfrom": "2027-02-15", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 55, "status": "PROJ", "wk": "Wk 9", "floors": "23", "units": "2310 - 2311 - 2312 - 2313 - 2314 - 2315 - 2316 - 2317 - 2318 - 2319 - 2320 - 2321 - 2322 - 2323 - 2324 - 2325 - 2326 - 2327", "planned": "2027-03-04", "due": "2027-02-15", "lockfrom": "2027-02-15", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 3, "status": "PROJ", "wk": "Wk 9", "floors": "11,12,13", "units": "1107 - 1108 - 1109 - 1110 - 1201 - 1202 - 1203 - 1204 - 1205 - 1206 - 1207 - 1208 - 1209 - 1210 - 1301 - 1302 - 1303 - 1304", "planned": "2027-03-04", "due": "2027-02-15", "lockfrom": "2027-02-15", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "10C", "ctn": 18, "status": "PROJ", "wk": "Week 10", "floors": "35,36", "units": "KITCHENS: 3502 - 3503 - 3504 - 3505 - 3506 - 3508 - 3509 - 3510 - 3511 - 3512 - 3601 - 3602 - 3603 - 3604 - 3605 - 3606\nVANITY 1: 3502 - 3503 - 3504 - 3505 - 3506 - 3507 - 3508 - 3509 - 3510 - 3511 - 3512 - 3601 - 3602 - 3603 - 3604 - 3605 - 3606 - 3607\nVANITY 2: 3504 - 3506 - 3510 - 3512 - 3604 - 3606", "planned": "2027-03-10", "due": "2027-02-22", "lockfrom": "2027-02-22", "lockstat": "Open", "filock": "OPEN", "qty": 16},
+    {"project": "111W", "ctn": 56, "status": "PROJ", "wk": "Wk 10", "floors": "23", "units": "2328 - 2329 - 2330 - 2331 - 2332 - 2333 - 2334 - 2335 - 2336 - 2337 - 2338 - 2339 - 2340 - 2341 - 2342 - 2343 - 2344 - 2345", "planned": "2027-03-11", "due": "2027-02-22", "lockfrom": "2027-02-22", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 57, "status": "PROJ", "wk": "Wk 10", "floors": "23,24", "units": "2346 - 2347 - 2348 - 2349 - 2350 - 2351 - 2352 - 2353 - 2354 - 2355 - 2356 - 2357 - 2358 - 2359 - 2401 - 2402 - 2403 - 2404", "planned": "2027-03-11", "due": "2027-02-22", "lockfrom": "2027-02-22", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 58, "status": "PROJ", "wk": "Wk 10", "floors": "24", "units": "2405 - 2406 - 2407 - 2408 - 2409 - 2410 - 2411 - 2412 - 2413 - 2414 - 2415 - 2416 - 2417 - 2418 - 2419 - 2420 - 2421 - 2422", "planned": "2027-03-11", "due": "2027-02-22", "lockfrom": "2027-02-22", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 4, "status": "PROJ", "wk": "Wk 10", "floors": "13,14,15", "units": "1305 - 1306 - 1307 - 1308 - 1309 - 1310 - 1401 - 1402 - 1403 - 1404 - 1405 - 1406 - 1407 - 1408 - 1409 - 1410 - 1501 - 1502", "planned": "2027-03-11", "due": "2027-02-22", "lockfrom": "2027-02-22", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "10C", "ctn": 19, "status": "PROJ", "wk": "Week 11", "floors": "36,37", "units": "KITCHENS: 3608 - 3609 - 3610 - 3611 - 3612 - 3701 - 3702 - 3703 - 3704 - 3705 - 3706 - 3708 - 3709 - 3710 - 3711 - 3712\nVANITY 1: 3608 - 3609 - 3610 - 3611 - 3612 - 3701 - 3702 - 3703 - 3704 - 3705 - 3706 - 3707 - 3708 - 3709 - 3710 - 3711 - 3712\nVANITY 2: 3610 - 3612 - 3704 - 3706 - 3710 - 3712", "planned": "2027-03-17", "due": "2027-03-01", "lockfrom": "2027-03-01", "lockstat": "Open", "filock": "OPEN", "qty": 16},
+    {"project": "10C", "ctn": 22, "status": "PROJ", "wk": "Week 11", "planned": "2027-03-17", "due": "2027-03-01", "lockfrom": "2027-03-01", "lockstat": "Open", "filock": "OPEN", "qty": 0},
+    {"project": "111W", "ctn": 59, "status": "PROJ", "wk": "Wk 11", "floors": "24", "units": "2423 - 2424 - 2425 - 2426 - 2427 - 2428 - 2429 - 2430 - 2431 - 2432 - 2433 - 2434 - 2435 - 2436 - 2437 - 2438 - 2439 - 2440", "planned": "2027-03-18", "due": "2027-03-01", "lockfrom": "2027-03-01", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 60, "status": "PROJ", "wk": "Wk 11", "floors": "24", "units": "2441 - 2442 - 2443 - 2444 - 2445 - 2446 - 2447 - 2448 - 2449 - 2450 - 2451 - 2452 - 2453 - 2454 - 2455 - 2456 - 2457 - 2458", "planned": "2027-03-18", "due": "2027-03-01", "lockfrom": "2027-03-01", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 61, "status": "PROJ", "wk": "Wk 11", "floors": "22,24", "units": "2201 - 2202 - 2203 - 2204 - 2205 - 2206 - 2207 - 2208 - 2209 - 2210 - 2211 - 2212 - 2213 - 2214 - 2215 - 2216 - 2217 - 2459", "planned": "2027-03-18", "due": "2027-03-01", "lockfrom": "2027-03-01", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 5, "status": "PROJ", "wk": "Wk 11", "floors": "15,16", "units": "1503 - 1504 - 1505 - 1506 - 1507 - 1508 - 1509 - 1510 - 1601 - 1602 - 1603 - 1604 - 1605 - 1606 - 1607 - 1608 - 1609 - 1610", "planned": "2027-03-18", "due": "2027-03-01", "lockfrom": "2027-03-01", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "10C", "ctn": 20, "status": "PROJ", "wk": "Week 12", "floors": "38,39", "units": "KITCHENS: 3801 - 3802 - 3803 - 3804 - 3805 - 3806 - 3808 - 3809 - 3810 - 3811 - 3812 - 3901 - 3902 - 3903 - 3904 - 3905\nVANITY 1: 3801 - 3802 - 3803 - 3804 - 3805 - 3806 - 3807 - 3808 - 3809 - 3810 - 3811 - 3812 - 3901 - 3902 - 3903 - 3904 - 3905\nVANITY 2: 3804 - 3806 - 3810 - 3812 - 3904", "planned": "2027-03-24", "due": "2027-03-08", "lockfrom": "2027-03-08", "lockstat": "Open", "filock": "OPEN", "qty": 16},
+    {"project": "111W", "ctn": 62, "status": "PROJ", "wk": "Wk 12", "floors": "22", "units": "2218 - 2219 - 2220 - 2221 - 2222 - 2223 - 2224 - 2225 - 2226 - 2227 - 2228 - 2229 - 2230 - 2231 - 2232 - 2233 - 2234 - 2235", "planned": "2027-03-25", "due": "2027-03-08", "lockfrom": "2027-03-08", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 63, "status": "PROJ", "wk": "Wk 12", "floors": "22", "units": "2236 - 2237 - 2238 - 2239 - 2240 - 2241 - 2242 - 2243 - 2244 - 2245 - 2246 - 2247 - 2248 - 2249 - 2250 - 2251 - 2252 - 2253", "planned": "2027-03-25", "due": "2027-03-08", "lockfrom": "2027-03-08", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 64, "status": "PROJ", "wk": "Wk 12", "floors": "13,22", "units": "1301 - 1302 - 1303 - 1304 - 1305 - 1306 - 1307 - 1308 - 1309 - 1310 - 1311 - 1312 - 2254 - 2255 - 2256 - 2257 - 2258 - 2259", "planned": "2027-03-25", "due": "2027-03-08", "lockfrom": "2027-03-08", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 6, "status": "PROJ", "wk": "Wk 12", "floors": "17,18", "units": "1701 - 1702 - 1703 - 1704 - 1705 - 1706 - 1707 - 1708 - 1709 - 1710 - 1801 - 1802 - 1803 - 1804 - 1805 - 1806 - 1807 - 1808", "planned": "2027-03-25", "due": "2027-03-08", "lockfrom": "2027-03-08", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "10C", "ctn": 21, "status": "PROJ", "wk": "Week 13", "floors": "39", "units": "KITCHENS: 3906 - 3908 - 3909 - 3910 - 3911 - 3912\nVANITY 1: 3906 - 3907 - 3908 - 3909 - 3910 - 3911 - 3912\nVANITY 2: 3906 - 3910 - 3912", "planned": "2027-03-31", "due": "2027-03-15", "lockfrom": "2027-03-15", "lockstat": "Open", "filock": "OPEN", "qty": 6},
+    {"project": "111W", "ctn": 65, "status": "PROJ", "wk": "Wk 13", "floors": "13", "units": "1313 - 1314 - 1315 - 1316 - 1317 - 1318 - 1319 - 1320 - 1321 - 1322 - 1323 - 1324 - 1325 - 1326 - 1327 - 1328 - 1329 - 1330", "planned": "2027-04-01", "due": "2027-03-15", "lockfrom": "2027-03-15", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 66, "status": "PROJ", "wk": "Wk 13", "floors": "13", "units": "1331 - 1332 - 1333 - 1334 - 1335 - 1336 - 1337 - 1338 - 1339 - 1340 - 1341 - 1342 - 1343 - 1344 - 1345 - 1346 - 1347 - 1348", "planned": "2027-04-01", "due": "2027-03-15", "lockfrom": "2027-03-15", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 67, "status": "PROJ", "wk": "Wk 13", "floors": "13,14", "units": "1349 - 1350 - 1351 - 1352 - 1353 - 1354 - 1355 - 1356 - 1357 - 1358 - 1401 - 1402 - 1403 - 1404 - 1405 - 1406 - 1407 - 1408", "planned": "2027-04-01", "due": "2027-03-15", "lockfrom": "2027-03-15", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 7, "status": "PROJ", "wk": "Wk 13", "floors": "18,19,20", "units": "1809 - 1901 - 1902 - 1903 - 1904 - 1905 - 1906 - 1907 - 1908 - 1909 - 1910 - 1911 - 2001 - 2002 - 2003 - 2004 - 2005 - 2006", "planned": "2027-04-01", "due": "2027-03-15", "lockfrom": "2027-03-15", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 68, "status": "PROJ", "wk": "Wk 14", "floors": "14", "units": "1409 - 1410 - 1411 - 1412 - 1413 - 1414 - 1415 - 1416 - 1417 - 1418 - 1419 - 1420 - 1421 - 1422 - 1423 - 1424 - 1425 - 1426", "planned": "2027-04-08", "due": "2027-03-22", "lockfrom": "2027-03-22", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 69, "status": "PROJ", "wk": "Wk 14", "floors": "14", "units": "1427 - 1428 - 1429 - 1430 - 1431 - 1432 - 1433 - 1434 - 1435 - 1436 - 1437 - 1438 - 1439 - 1440 - 1441 - 1442 - 1443 - 1444", "planned": "2027-04-08", "due": "2027-03-22", "lockfrom": "2027-03-22", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 70, "status": "PROJ", "wk": "Wk 14", "floors": "14,25", "units": "1445 - 1446 - 1447 - 1448 - 1449 - 1450 - 1451 - 1452 - 1453 - 1454 - 1455 - 1456 - 1457 - 1458 - 2501 - 2502 - 2503 - 2504", "planned": "2027-04-08", "due": "2027-03-22", "lockfrom": "2027-03-22", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 8, "status": "PROJ", "wk": "Wk 14", "floors": "20,21,22", "units": "2007 - 2008 - 2009 - 2010 - 2011 - 2101 - 2102 - 2103 - 2104 - 2105 - 2106 - 2107 - 2108 - 2109 - 2110 - 2111 - 2201 - 2202", "planned": "2027-04-08", "due": "2027-03-22", "lockfrom": "2027-03-22", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 71, "status": "PROJ", "wk": "Wk 15", "floors": "25", "units": "2505 - 2506 - 2507 - 2508 - 2509 - 2510 - 2511 - 2512 - 2513 - 2514 - 2515 - 2516 - 2517 - 2518 - 2519 - 2520 - 2521 - 2522", "planned": "2027-04-15", "due": "2027-03-29", "lockfrom": "2027-03-29", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 72, "status": "PROJ", "wk": "Wk 15", "floors": "25", "units": "2523 - 2524 - 2525 - 2526 - 2527 - 2528 - 2529 - 2530 - 2531 - 2532 - 2533 - 2534 - 2535 - 2536 - 2537 - 2538 - 2539 - 2540", "planned": "2027-04-15", "due": "2027-03-29", "lockfrom": "2027-03-29", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 73, "status": "PROJ", "wk": "Wk 15", "floors": "25", "units": "2541 - 2542 - 2543 - 2544 - 2545 - 2546 - 2547 - 2548 - 2549 - 2550 - 2551 - 2552 - 2553 - 2554 - 2555 - 2556 - 2557 - 2558", "planned": "2027-04-15", "due": "2027-03-29", "lockfrom": "2027-03-29", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 9, "status": "PROJ", "wk": "Wk 15", "floors": "22,23", "units": "2203 - 2204 - 2205 - 2206 - 2207 - 2208 - 2209 - 2210 - 2211 - 2301 - 2302 - 2303 - 2304 - 2305 - 2306 - 2307 - 2308 - 2309", "planned": "2027-04-15", "due": "2027-03-29", "lockfrom": "2027-03-29", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 74, "status": "PROJ", "wk": "Wk 16", "floors": "26", "units": "2601 - 2602 - 2603 - 2604 - 2605 - 2606 - 2607 - 2608 - 2609 - 2610 - 2611 - 2612 - 2613 - 2614 - 2615 - 2616 - 2617 - 2618", "planned": "2027-04-22", "due": "2027-04-05", "lockfrom": "2027-04-05", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 75, "status": "PROJ", "wk": "Wk 16", "floors": "26", "units": "2619 - 2620 - 2621 - 2622 - 2623 - 2624 - 2625 - 2626 - 2627 - 2628 - 2629 - 2630 - 2631 - 2632 - 2633 - 2634 - 2635 - 2636", "planned": "2027-04-22", "due": "2027-04-05", "lockfrom": "2027-04-05", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 76, "status": "PROJ", "wk": "Wk 16", "floors": "26", "units": "2637 - 2638 - 2639 - 2640 - 2641 - 2642 - 2643 - 2644 - 2645 - 2646 - 2647 - 2648 - 2649 - 2650 - 2651 - 2652 - 2653 - 2654", "planned": "2027-04-22", "due": "2027-04-05", "lockfrom": "2027-04-05", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 77, "status": "PROJ", "wk": "Wk 16", "floors": "26,27", "units": "2655 - 2656 - 2657 - 2658 - 2701 - 2702 - 2703 - 2704 - 2705 - 2706 - 2707 - 2708 - 2709 - 2710 - 2711 - 2712 - 2713 - 2714", "planned": "2027-04-22", "due": "2027-04-05", "lockfrom": "2027-04-05", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 78, "status": "PROJ", "wk": "Wk 16", "floors": "27", "units": "2715 - 2716 - 2717 - 2718 - 2719 - 2720 - 2721 - 2722 - 2723 - 2724 - 2725 - 2726 - 2727 - 2728 - 2729 - 2730 - 2731 - 2732", "planned": "2027-04-22", "due": "2027-04-05", "lockfrom": "2027-04-05", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 10, "status": "PROJ", "wk": "Wk 16", "floors": "23,24,25", "units": "2310 - 2311 - 2401 - 2402 - 2403 - 2404 - 2405 - 2406 - 2407 - 2408 - 2409 - 2410 - 2411 - 2501 - 2502 - 2503 - 2504 - 2505", "planned": "2027-04-22", "due": "2027-04-05", "lockfrom": "2027-04-05", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 79, "status": "PROJ", "wk": "Wk 17", "floors": "27", "units": "2733 - 2734 - 2735 - 2736 - 2737 - 2738 - 2739 - 2740 - 2741 - 2742 - 2743 - 2744 - 2745 - 2746 - 2747 - 2748 - 2749 - 2750", "planned": "2027-04-29", "due": "2027-04-12", "lockfrom": "2027-04-12", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 80, "status": "PROJ", "wk": "Wk 17", "floors": "27,28", "units": "2751 - 2752 - 2753 - 2754 - 2755 - 2756 - 2757 - 2758 - 2801 - 2802 - 2803 - 2804 - 2805 - 2806 - 2807 - 2808 - 2809 - 2810", "planned": "2027-04-29", "due": "2027-04-12", "lockfrom": "2027-04-12", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 81, "status": "PROJ", "wk": "Wk 17", "floors": "28", "units": "2811 - 2812 - 2813 - 2814 - 2815 - 2816 - 2817 - 2818 - 2819 - 2820 - 2821 - 2822 - 2823 - 2824 - 2825 - 2826 - 2827 - 2828", "planned": "2027-04-29", "due": "2027-04-12", "lockfrom": "2027-04-12", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 11, "status": "PROJ", "wk": "Wk 17", "floors": "25,26,27", "units": "2506 - 2507 - 2508 - 2509 - 2510 - 2511 - 2601 - 2602 - 2603 - 2604 - 2605 - 2606 - 2607 - 2608 - 2609 - 2610 - 2611 - 2701", "planned": "2027-04-29", "due": "2027-04-12", "lockfrom": "2027-04-12", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 82, "status": "PROJ", "wk": "Wk 18", "floors": "28", "units": "2829 - 2830 - 2831 - 2832 - 2833 - 2834 - 2835 - 2836 - 2837 - 2838 - 2839 - 2840 - 2841 - 2842 - 2843 - 2844 - 2845 - 2846", "planned": "2027-05-06", "due": "2027-04-19", "lockfrom": "2027-04-19", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 83, "status": "PROJ", "wk": "Wk 18", "floors": "28,29", "units": "2847 - 2848 - 2849 - 2850 - 2851 - 2852 - 2853 - 2854 - 2855 - 2856 - 2857 - 2858 - 2901 - 2902 - 2903 - 2904 - 2905 - 2906", "planned": "2027-05-06", "due": "2027-04-19", "lockfrom": "2027-04-19", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 84, "status": "PROJ", "wk": "Wk 18", "floors": "29", "units": "2907 - 2908 - 2909 - 2910 - 2911 - 2912 - 2913 - 2914 - 2915 - 2916 - 2917 - 2918 - 2919 - 2920 - 2921 - 2922 - 2923 - 2924", "planned": "2027-05-06", "due": "2027-04-19", "lockfrom": "2027-04-19", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 12, "status": "PROJ", "wk": "Wk 18", "floors": "27,28", "units": "2702 - 2703 - 2704 - 2705 - 2706 - 2707 - 2708 - 2709 - 2710 - 2711 - 2801 - 2802 - 2803 - 2804 - 2805 - 2806 - 2807 - 2808", "planned": "2027-05-06", "due": "2027-04-19", "lockfrom": "2027-04-19", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 13, "status": "PROJ", "wk": "Wk 19", "floors": "28,29,30", "units": "2809 - 2810 - 2811 - 2901 - 2902 - 2903 - 2904 - 2905 - 2906 - 2907 - 2908 - 2909 - 2910 - 2911 - 3001 - 3002 - 3003 - 3004", "planned": "2027-05-13", "due": "2027-04-26", "lockfrom": "2027-04-26", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 14, "status": "PROJ", "wk": "Wk 20", "floors": "30,31", "units": "3005 - 3006 - 3007 - 3008 - 3009 - 3010 - 3011 - 3101 - 3102 - 3103 - 3104 - 3105 - 3106 - 3107 - 3108 - 3109 - 3110 - 3111", "planned": "2027-05-20", "due": "2027-05-03", "lockfrom": "2027-05-03", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 85, "status": "PROJ", "wk": "Wk 21", "floors": "29", "units": "2925 - 2926 - 2927 - 2928 - 2929 - 2930 - 2931 - 2932 - 2933 - 2934 - 2935 - 2936 - 2937 - 2938 - 2939 - 2940 - 2941 - 2942", "planned": "2027-05-27", "due": "2027-05-10", "lockfrom": "2027-05-10", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 15, "status": "PROJ", "wk": "Wk 21", "floors": "32,33", "units": "3201 - 3202 - 3203 - 3204 - 3205 - 3206 - 3207 - 3208 - 3209 - 3210 - 3211 - 3301 - 3302 - 3303 - 3304 - 3305 - 3306 - 3307", "planned": "2027-05-27", "due": "2027-05-10", "lockfrom": "2027-05-10", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "111W", "ctn": 86, "status": "PROJ", "wk": "Wk 22", "floors": "29", "units": "2943 - 2944 - 2945 - 2946 - 2947 - 2948 - 2949 - 2950 - 2951 - 2952 - 2953 - 2954 - 2955 - 2956 - 2957 - 2958", "planned": "2027-06-03", "due": "2027-05-17", "lockfrom": "2027-05-17", "lockstat": "Open", "filock": "OPEN", "qty": 16},
+    {"project": "767", "ctn": 16, "status": "PROJ", "wk": "Wk 22", "floors": "33,34,35", "units": "3308 - 3309 - 3310 - 3311 - 3401 - 3402 - 3403 - 3404 - 3405 - 3406 - 3407 - 3408 - 3409 - 3410 - 3411 - 3501 - 3502 - 3503", "planned": "2027-06-03", "due": "2027-05-17", "lockfrom": "2027-05-17", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 17, "status": "PROJ", "wk": "Wk 23", "floors": "35,36", "units": "3504 - 3505 - 3506 - 3507 - 3508 - 3509 - 3510 - 3511 - 3601 - 3602 - 3603 - 3604 - 3605 - 3606 - 3607 - 3608 - 3609 - 3610", "planned": "2027-06-10", "due": "2027-05-24", "lockfrom": "2027-05-24", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 18, "status": "PROJ", "wk": "Wk 24", "floors": "36,37,38", "units": "3611 - 3701 - 3702 - 3703 - 3704 - 3705 - 3706 - 3707 - 3708 - 3709 - 3710 - 3801 - 3802 - 3803 - 3804 - 3805 - 3806 - 3807", "planned": "2027-06-17", "due": "2027-05-31", "lockfrom": "2027-05-31", "lockstat": "Open", "filock": "OPEN", "qty": 18},
+    {"project": "767", "ctn": 19, "status": "PROJ", "wk": "Wk 25", "floors": "38,39", "units": "3808 - 3809 - 3810 - 3901 - 3902 - 3903 - 3904 - 3905 - 3906 - 3907 - 3908 - 3909 - 3910", "planned": "2027-06-24", "due": "2027-06-07", "lockfrom": "2027-06-07", "lockstat": "Open", "filock": "OPEN", "qty": 13},
+    {"project": "10C", "ctn": "BH", "status": "PROJ", "wk": "Week 26", "floors": "10:39 H", "planned": "2027-06-30", "due": "2027-06-14", "lockfrom": "2027-06-14", "lockstat": "Open", "filock": "OPEN", "qty": 28},
+    {"project": "10C", "ctn": "WCT", "status": "PROJ", "wk": "Week 27", "floors": "22H:27H", "planned": "2027-07-07", "due": "2027-06-21", "lockfrom": "2027-06-21", "lockstat": "Open", "filock": "OPEN", "qty": 3}
+  ],
+  "jobs": [
+    {"project": "10C", "jo": "J333-26", "so": "10C-EX1-A", "sostatus": "EN ROUTE", "co": "CO-09", "desc": "Apartment Aluminum Trim Piece (q.ty 300)", "otype": "Extra Order/New to Project", "stype": "CTNR", "target": "CTNR 9", "cnotes": "Split for Airfreight", "close": "CLOSED", "planned": "2026-11-23", "ready": "Closed", "fistatus": "SHIPPED", "estready": "2026-11-20", "actready": "2026-11-18", "shippedin": "CTNR 9"},
+    {"project": "10C", "jo": "J333-26", "so": "10C-EX1-B", "sostatus": "EN ROUTE", "co": "CO-09", "desc": "DHL - Apartment Aluminum Trim Piece (q.ty 60)", "otype": "Extra Order/New to Project", "stype": "AirFreight", "target": "DHL: 2106986836", "cnotes": "Split for Airfreight", "close": "CLOSED", "ready": "Closed", "fistatus": "SHIPPED", "estready": "2026-11-20", "actready": "2026-11-18", "shippedin": "AIR (DHL: 2106986836)"},
+    {"project": "111W", "jo": "TBD", "so": "11W-LC-2", "sostatus": "IN PRODUCTION", "co": "TBD", "desc": "Unit 58 floor 3:12 replacment cabientry", "items": "Cabinets to convert from MR to AFF", "otype": "layout changes", "cnotes": "Fabricating along w/ TCO #2", "ready": "No CTNR date", "fistatus": "IN PROD"},
+    {"project": "111W", "jo": "J367-26", "so": "11W-D-01", "sostatus": "IN PRODUCTION", "co": "TBD", "desc": "Damaged Carcass Replacements", "items": "5 items: 353, 453, 422, 425, 512", "otype": "damage replacement", "ready": "No CTNR date", "fistatus": "IN PROD"},
+    {"project": "111W", "jo": "TBD", "so": "11W-D-02", "sostatus": "REQUESTED", "co": "TBD", "desc": "Damaged Parts Replacements", "items": "1 item: 506", "otype": "damage replacement", "ready": "No CTNR date"},
+    {"project": "111W", "jo": "N/A", "so": "11W-0D", "sostatus": "CLOSED", "co": "N/A", "desc": "3rd Floor Doors (Flatpack)", "items": "All Doors for CTNR's 1-3 that were missing", "otype": "Late production", "stype": "CTNR", "target": "CTNR 10", "close": "CLOSED", "planned": "2026-10-14", "ready": "Closed", "fistatus": "CLOSED", "estready": "2026-10-06", "actready": "2026-10-06", "shippedin": "CTNR 10"},
+    {"project": "111W", "jo": "J252/26", "so": "11W-LC-1", "sostatus": "CLOSED", "co": "TBD", "desc": "Mockup Door replacements: 314,334,355", "items": "Doors to update mockup door styles to new standard", "otype": "layout changes", "stype": "CTNR", "target": "CTNR 12", "close": "CLOSED", "planned": "2026-10-19", "ready": "Closed", "fistatus": "CLOSED", "estready": "2026-10-16", "actready": "2026-10-16", "shippedin": "CTNR 12"},
+    {"project": "235E", "jo": "J344-26", "so": "--", "sostatus": "DELAYED", "desc": "9th Floor short parts+ 1219+1325", "items": "235/9N +235/B3", "otype": "layout changes", "stype": "CTNR", "target": "219 CTNR 45", "cnotes": "FI missed shipment (doors ready 12/18)", "ready": "No CTNR date"},
+    {"project": "235E", "jo": "TBD", "so": "235/D2/1124", "sostatus": "OPEN", "desc": "Damaged parts from clopsure", "items": "7 cabients", "otype": "damage replacement", "stype": "CTNR", "target": "TBD", "cnotes": "need to discuss if attic stock can be used", "ready": "No CTNR date"}
+  ]
+};
+// DATA_END
+
+// ---------- helpers ----------
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function pd(s) { if (!s) return null; var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function addD(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function monday(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); var w = (x.getDay() + 6) % 7; return addD(x, -w); }
+function isoWeek(d) { var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); var day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); var y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 86400000 + 1) / 7); }
+// Dates as month + day in capitals (NOV 30), so 11/09 can't be read as 11 September. No year: the board only covers a few weeks either side of today.
+function fd(d) { if (!d) return ''; return MON[d.getMonth()].toUpperCase() + ' ' + d.getDate(); }
+var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fs(d) { return MON[d.getMonth()].toUpperCase() + ' ' + d.getDate(); }
+
+var TODAY = (function () { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); })();
+var MON0 = monday(TODAY), MON1 = addD(MON0, 7);
+var WIN_A = addD(MON0, -7 * DATA.window.before), WIN_B = addD(MON0, 6 + 7 * DATA.window.after);
+var OLD_BEFORE = pd(DATA.greyBefore);
+
+var ST = {  // status code -> [fill, font, meaning]
+  // soft versions of the established status colours: light tint behind, the status colour (darkened) as text
+  PROJ: ['#F2F2F2', '#808080', 'Projected'], LDG: ['#FFF4D1', '#8A6A00', 'Loading'], LDD: ['#FFE9B8', '#8A5300', 'Loaded'],
+  ENR: ['#E3EEF8', '#2E75B6', 'En route'], CHS: ['#E3EEF8', '#2E75B6', 'En route'], ONR: ['#E3EEF8', '#2E75B6', 'En route'],
+  PORT: ['#DDF5F0', '#13846E', 'In port'], INPRT: ['#DDF5F0', '#13846E', 'In port'], PLD: ['#DDF5F0', '#13846E', 'Pulled'], INYRD: ['#DDF5F0', '#13846E', 'In yard'],
+  D: ['#DDF3E6', '#1B7A43', 'Delivered']
+};
+function badge(s) { var c = ST[s]; if (!c) return esc(s || ''); return '<span class="pill" title="' + c[2] + '" style="background:' + c[0] + ';color:' + c[1] + ';">' + esc(s) + '</span>'; }
+
+// ---------- lock logic (same as the Excel feed columns K-M) ----------
+function lockSet(p) { return DATA.lock[p] || DATA.lock.ALL; }
+DATA.containers.forEach(function (c) {
+  var pl = pd(c.planned), ls = lockSet(c.project);
+  c._pl = pl;
+  c._mon = pl ? monday(pl) : null;
+  c._due = pl ? addD(c._mon, -ls.days) : null;
+  c._lockFrom = pl ? addD(c._mon, -7 * ls.weeks) : null;
+  c._ld = pd(c.loaddate);
+  var s = c.status || '', st;
+  if (['PROJ', 'LDG', 'LDD'].indexOf(s) < 0) st = 'Shipped';
+  else if (c._ld || s === 'LDD') st = 'Loaded';
+  else if (s === 'LDG') st = 'Loading';
+  else if (c.filock === 'LOCKED') st = 'LOCKED';
+  else if (c._lockFrom && TODAY >= c._lockFrom) st = 'LOCK DUE';
+  else st = 'Open';
+  c._ls = st;
+  c._inWin = !!pl && pl >= WIN_A && pl <= WIN_B;
+});
+DATA.containers.sort(function (a, b) { return (a._pl || 0) - (b._pl || 0); });
+
+function lsCell(s) { return s === 'LOCK DUE' ? '<span class="ls-due">LOCK DUE</span>' : s === 'LOCKED' ? '<span class="ls-locked">LOCKED</span>' : '<span class="ls">' + esc(s) + '</span>'; }
+function units(s) { return esc(String(s || '').replace(/ \| /g, '\n')).replace(/^(KITCHENS:|VANITY 1:|VANITY 2:)/gm, '<span class="ul-lbl">$1</span>'); }
+function fiv(v) { return (v === null || v === undefined || v === '') ? '' : esc(v); }
+// 4.1 faint dash in empty FI cells
+function ph(html) { return html ? html : '<span class="none">–</span>'; }
+
+// ---------- column sets ----------
+// g: 'c' Concerto, 'fi' Friul Intagli.  m: hide on phones.
+var COLS = {
+  project:  { h: 'Project',          g: 'c', f: function (c) { return esc(c.project); }, cls: 'b', stk: 1 },
+  ctn:      { h: 'CTN',              g: 'c', f: function (c) { return esc(c.ctn); }, cls: 'b', stk: 1 },
+  status:   { h: 'Status',           g: 'c', f: function (c) { return badge(c.status); }, cls: 'c-st' },
+  wk:       { h: 'Load Wk',     g: 'c', f: function (c) { return esc(String(c.wk || '').replace(/^(Week|Wk)\s*/i, 'WK ')); }, m: 1 },
+  floors:   { h: 'FL',           g: 'c', f: function (c) { return esc(String(c.floors == null ? '' : c.floors).trim()).replace(/,\s*/g, ',\u200b'); }, cls: 'wrap-xs', m: 1 },
+  units:    { h: 'Units Ordered',            g: 'c', f: function (c) { return units(c.units); }, cls: 'wrap', m: 1 },
+  qty:      { h: 'Unit Q.ty',        g: 'c', f: function (c) { return fiv(c.qty); }, cls: 'num', m: 1, vh: 1 },
+  extra:    { h: 'Extra Contents',   g: 'c', f: function (c) { return esc(c.extra); }, cls: 'wrap-s', m: 1 },
+  cnotes:   { h: 'Client Notes',     g: 'c', f: function (c) { return esc(c.cnotes); }, cls: 'wrap-n', m: 1 },
+  planned:  { vh: 1, h: 'Load Week',        g: 'c', f: function (c) { return '<span class="wk-hl">' + esc(String(c.wk || '').replace(/^(Week|Wk)\s*/i, 'WK ')) + '</span><span class="sub-dt">' + fd(c._pl) + '</span>'; } },
+  duelock:  { h: 'Due By / Locks',   g: 'c', f: function (c) { var a = fd(c._due), b = fd(c._lockFrom); return a === b ? a : a + ' / ' + b; } },
+  due:      { h: 'Due By', g: 'lk', f: function (c) { return fd(c._due); }, m: 1, vh: 1 },
+  lockfrom: { h: 'Locked From',      g: 'lk', f: function (c) { return fd(c._lockFrom); }, m: 1, vh: 1 },
+  lockstat: { h: 'Lock<br>Status',     g: 'lk', f: function (c) { return lsCell(c._ls); } },
+  filock:   { h: 'FI Lock',          g: 'fi', f: function (c) { return ph(fiv(c.filock)); }, cls: 'fi1' },
+  loaddate: { h: 'Load Date',        g: 'fi', f: function (c) { return ph(fd(c._ld)); }, vh: 1 },
+  cntr:     { h: 'Container #',      g: 'fi', f: function (c) { return ph(fiv(c.cntr)); }, cls: 'fi-key' },
+  actual:   { h: 'ACTUALLY LOADING<span class="h-sub">FI to fill ' + DATA.lock.ALL.weeks + ' wks prior for confirmation</span>', g: 'fi', f: function (c) { return ph(esc(c.actual)); }, cls: 'wrap', m: 1 },
+  unitsld:  { h: 'Q.ty',     g: 'fi', f: function (c) { return ph(fiv(c.unitsld)); }, cls: 'num', m: 1 },
+  finotes:  { h: 'FI Notes',         g: 'fi', f: function (c) { return ph(esc(c.finotes)); }, cls: 'wrap-n', m: 1 }
+};
+var SETS = {
+  ov: ['project','ctn','status','planned','floors','units','extra','cnotes','due','lockfrom','lockstat','filock','loaddate','cntr','actual','unitsld','finotes'],
+  pj: ['ctn','status','planned','floors','units','qty','extra','cnotes','due','lockfrom','lockstat','filock','loaddate','cntr','actual','unitsld','finotes']
+};
+
+// ---------- state ----------
+var WIN = {};   // panel id -> 'active' | 'all'
+
+// Column groups: c = Concerto Order, lk = Lock Info (shared by Concerto and Friul Intagli), fi = Friul Intagli Information
+var GRP = { c: ['', 'CONCERTO ORDER'], lk: ['g-lk lk1', 'Lock Info'], fi: ['g-fi fi1', 'Friul Intagli Information'] };
+function firstOf(cols, g) { for (var i = 0; i < cols.length; i++) if ((COLS[cols[i]].g || 'c') === g) return cols[i]; return null; }
+function headRows(cols) {
+  var runs = [];
+  cols.forEach(function (k) { var g = COLS[k].g || 'c'; if (runs.length && runs[runs.length - 1].g === g) runs[runs.length - 1].n++; else runs.push({ g: g, n: 1 }); });
+  var g = '<tr class="grp">' + runs.map(function (r) { return '<th class="' + GRP[r.g][0] + '" colspan="' + r.n + '">' + GRP[r.g][1] + '</th>'; }).join('') + '</tr>';
+  var lk1 = firstOf(cols, 'lk');
+  var h = '<tr>' + cols.map(function (k) {
+    var c = COLS[k], cl = 'k-' + k + ' ' + (c.g === 'fi' ? 'fi ' : '') + (c.g === 'lk' ? 'lk ' : '') + (k === lk1 ? 'lk1 ' : '') + (c.m ? 'm-off ' : '') + (c.cls === 'num' ? 'num ' : '') + (c.cls === 'fi1' ? 'fi1 ' : '') + (c.stk ? 'stk' : '');
+    return '<th class="' + cl + (c.vh ? ' vh' : '') + '">' + (c.vh ? '<span>' + c.h + '</span>' : c.h) + '</th>';
+  }).join('') + '</tr>';
+  return g + h;
+}
+
+function rowsHtml(list, cols, pid, opts) {
+  var out = [], nowDone = false, lastWk = null;
+  list.forEach(function (c, i) {
+    // week breaker row: WEEK 49 (+ This week)
+    var wm = c._pl ? monday(c._pl) : null, wk = wm ? +wm : 'x';
+    if (pid === 'ov' && wk !== lastWk) {
+      var isCur = wm && +wm === +MON0;
+      out.push('<tr class="wkrow' + (isCur ? ' cur' : '') + '"><td colspan="' + cols.length + '"><b>' + (wm ? 'WEEK ' + isoWeek(wm) : 'NO DATE') + '</b>' + (isCur ? '<span>This week</span>' : '') + '</td></tr>');
+      lastWk = wk;
+    }
+    var cls = [];
+    if (c._pl && isoWeek(c._pl) % 2 === 1) cls.push('band');
+    if (c._pl && c._pl >= MON0 && c._pl < MON1) cls.push('cur');
+    var isNow = false;
+    if (!nowDone && c._pl && c._pl >= MON0) { isNow = true; nowDone = true; }
+    if (opts.greyOld && c._pl && c._pl < OLD_BEFORE) cls.push('old');
+    else if (WIN[pid] === 'all' && !c._inWin) cls.push('out');
+    if (c.status === 'D' && cls.indexOf('old') < 0 && cls.indexOf('out') < 0) cls.push('del');
+
+    if (isNow) cls.push('now');
+    var thisWk = c._pl && c._pl >= MON0 && c._pl < MON1, lk1 = firstOf(cols, 'lk');
+    var tds = cols.map(function (k) {
+      var col = COLS[k], cl = 'k-' + k + ' ' + (col.g === 'fi' ? 'fi ' : '') + (k === lk1 ? 'lk1 ' : '') + (col.m ? 'm-off ' : '') + (col.cls || '') + (col.stk ? ' stk' : '');
+      // FILL IN on Load Date and Actually Loaded once the lock is due, and in the week before it is due
+      if (((k === 'loaddate' && !c._ld) || (k === 'actual' && !c.actual)) && (c._ls === 'LOCK DUE' || (c._ls === 'Open' && c._lockFrom && TODAY >= addD(c._lockFrom, -7)))) cl += ' await';
+      // this week's blank load fields show a red FILL IN for Friul Intagli
+      return '<td class="' + cl + '">' + (/ await/.test(cl) ? '<span class="fill">Fill in</span>' : col.f(c)) + '</td>';
+    }).join('');
+    out.push('<tr class="' + cls.join(' ') + '">' + tds + '</tr>');
+  });
+  return out.join('');
+}
+
+function winCtl(pid) {
+  var a = WIN[pid] !== 'all';
+  return '<div class="seg"><a class="' + (a ? 'on' : '') + '" onclick="setWin(\'' + pid + '\',\'active\')">Active weeks</a><a class="' + (a ? '' : 'on') + '" onclick="setWin(\'' + pid + '\',\'all\')">All weeks</a></div>';
+}
+
+function ids(a) { return a.map(function (c) { return c.project + ' ' + c.ctn; }).join(', '); }
+function kpis(list) {
+  var view = list.filter(function (c) { return c._inWin; });
+  var thisWk = list.filter(function (c) { return c._pl && c._pl >= MON0 && c._pl < MON1; });
+  var due = list.filter(function (c) { return c._ls === 'LOCK DUE'; });
+  var nxt = list.filter(function (c) { return c._pl && c._pl >= MON1; })[0];
+  function k(l, v, sub, alert) { return '<div class="kpi' + (alert ? ' alert' : '') + '"><div class="k-l">' + l + '</div><div class="k-v">' + v + '</div></div>'; }
+  return '<div class="kpis">' +
+    k('In view', view.length, 'containers, ' + fs(WIN_A) + ' – ' + fs(WIN_B)) +
+    k('Loading this week', thisWk.length, thisWk.length ? esc(ids(thisWk)) : 'None') +
+    k('Lock due', due.length, due.length ? esc(ids(due)) : 'None', due.length > 0) +
+    k('Next load', nxt ? fs(nxt._pl) : '–', '') +
+    '</div>';
+}
+function legend() {
+  return '';
+}
+
+function renderBoard(pid, list, cols, opts) {
+  if (!list.length) return '<div class="card"><div class="empty-note">' + esc(opts.empty || 'No containers.') + '</div></div>';
+  var shown = WIN[pid] === 'all' ? list : list.filter(function (c) { return c._inWin; });
+  var html = kpis(list);
+  html += '<div class="card"><div class="card-head ctn-head"><div class="head-r">' + winCtl(pid) + legend() + lockKpi(pid === 'ov' ? 'ALL' : pid.slice(1)) + '</div></div>';
+  if (!shown.length) {
+    var first = list.filter(function (c) { return c._pl && c._pl >= MON0; })[0];
+    return html + '<div class="empty-note">No containers in the active weeks.' + (first ? ' First planned load: ' + fs(first._pl) + ' (WK ' + isoWeek(first._pl) + ').' : '') + '</div></div>';
+  }
+  html += '<div class="scroll"><table class="bt ctn-t"><thead>' + headRows(cols) + '</thead><tbody>' + rowsHtml(shown, cols, pid, opts) + '</tbody></table></div></div>';
+  return html;
+}
+
+// ---------- job orders ----------
+var JCOLS = [
+  ['project','Project','c','b'], ['jo','J.O. No.','c',''], ['so','S.O. No.','c','b'], ['sostatus','SO Status','c','wrap-xs'], ['co','CO #','c','m-off'],
+  ['desc','Description','c','wrap-s'], ['items','SO Items','c','wrap-s m-off'], ['otype','Order Type','c','wrap-s m-off'], ['stype','Ship Type','c','m-off'],
+  ['target','Target CTNR','c','wrap-s'], ['cnotes','Client Notes','c','wrap-s m-off'], ['planned','CTNR Planned Load','c','m-off'],
+  ['ready','Ready Check','c',''],
+  ['fistatus','FI Status','fi','fi1'], ['estready','Est. Ready','fi',''], ['actready','Actual Ready','fi','m-off'], ['shippedin','Shipped In','fi','wrap-s'], ['finotes','FI Notes','fi','wrap-s m-off']
+];
+function jv(j, k) { var v = j[k]; if (/^\d{4}-\d\d-\d\d$/.test(v || '')) return fd(pd(v)); return esc(v); }
+var JOW = {};   // job-order filter per tab: 'open' | 'all'
+function isClosed(j) { return j.close === 'CLOSED' || j.fistatus === 'CLOSED'; }
+function joCtl(pid) {
+  var a = JOW[pid] !== 'all';
+  return '<div class="seg"><a class="' + (a ? 'on' : '') + '" onclick="setJo(\'' + pid + '\',\'open\')">Open orders</a><a class="' + (a ? '' : 'on') + '" onclick="setJo(\'' + pid + '\',\'all\')">All orders</a></div>';
+}
+function fiPill(v) { return v ? '<span class="pill pill-n">' + esc(v) + '</span>' : ''; }
+// opts: pid (tab id), project (code or null for all), figures (true on the Job Orders tab)
+function renderJobs(opts) {
+  var all = DATA.jobs.filter(function (j) { return !opts.project || j.project === opts.project; });
+  if (opts.project && !all.length) return '';
+  var cols = JCOLS.filter(function (c) { return !(opts.project && c[0] === 'project'); });
+  var nc = cols.filter(function (c) { return c[2] === 'c'; }).length;
+  var open = all.filter(function (j) { return !isClosed(j); });
+  var list = JOW[opts.pid] === 'all' ? all : open;
+  var h = '';
+  if (opts.figures) {
+    var cnt = function (st) { return all.filter(function (j) { return j.fistatus === st; }).length; };
+    var k = function (l, v) { return '<div class="kpi"><div class="k-l">' + l + '</div><div class="k-v">' + v + '</div></div>'; };
+    h += '<div class="kpis">' + k('Open orders', open.length) + k('In production', cnt('IN PROD')) + k('Ready', cnt('READY')) + k('Shipped', cnt('SHIPPED')) + '</div>';
+  }
+  h += '<div class="card' + (opts.project ? ' card-2' : '') + '"><div class="card-head"><div><div class="card-t">Job orders</div><div class="card-m">Showing ' + list.length + ' of ' + all.length + '</div></div>' +
+       '<div class="head-r">' + joCtl(opts.pid) + '</div></div>';
+  if (!list.length) return h + '<div class="empty-note">No open orders.</div></div>';
+  h += '<div class="scroll"><table class="bt"><thead><tr class="grp"><th colspan="' + nc + '">CONCERTO ORDER</th><th class="g-fi fi1" colspan="' + (cols.length - nc) + '">Friul Intagli Information</th></tr><tr>' +
+       cols.map(function (c) { return '<th class="' + (c[2] === 'fi' ? 'fi ' : '') + (c[3].indexOf('m-off') >= 0 ? 'm-off ' : '') + (c[3].indexOf('fi1') >= 0 ? 'fi1' : '') + '">' + c[1] + '</th>'; }).join('') + '</tr></thead><tbody>';
+  list.forEach(function (j) {
+    h += '<tr class="' + (isClosed(j) ? 'closed' : '') + '">' + cols.map(function (c) {
+      var v = c[0] === 'fistatus' ? fiPill(j.fistatus) : jv(j, c[0]);
+      return '<td class="' + (c[2] === 'fi' ? 'fi ' : '') + c[3] + '">' + v + '</td>';
+    }).join('') + '</tr>';
+  });
+  return h + '</tbody></table></div></div>';
+}
+
+// ---------- tabs and panels ----------
+// Project tabs come from the Settings tab of FI_Loading_Board_Output.xlsx (DATA.tabs, in order)
+var PANELS = [{ id: 'ov', tab: 'Overall' }, { id: 'jo', tab: 'Job Orders' }].concat(
+  (DATA.tabs || Object.keys(DATA.projects)).map(function (k) { return { id: 'p' + k, tab: (DATA.projects[k] && DATA.projects[k].tab) || k, p: k }; })
+);
+var CUR = 'ov';
+function lockKpi(p) { var l = lockSet(p); return '<div class="lk-kpi"><div><span>Locks</span><b>' + l.weeks + ' WKS PRIOR</b></div><div><span>Load info due</span><b>' + l.days + ' DAYS PRIOR</b></div></div>'; }
+function lockText(p) { var l = lockSet(p); return 'Locks ' + l.weeks + ' weeks before loading week · Load info due ' + l.days + ' days before'; }
+
+function render() {
+  var tabs = '<nav class="pnav">' + PANELS.map(function (p) {
+    return '<button class="' + (p.id === CUR ? 'on' : '') + '" onclick="sw(\'' + p.id + '\')">' + p.tab + '</button>';
+  }).join('') + '</nav>';
+  var p = PANELS.filter(function (x) { return x.id === CUR; })[0], h = '';
+  function hero(title, sub) {
+    return '<div class="hero"><div><h2>' + title + '</h2><div class="hero-sub">' + sub + '</div></div>' + tabs + '</div>';
+  }
+  if (p.id === 'ov') {
+    h += hero('Loading schedule', 'All projects');
+    h += renderBoard('ov', DATA.containers, SETS.ov, {});
+  } else if (p.id === 'jo') {
+    h += hero('Job orders', 'Service and job orders, all projects');
+    h += renderJobs({ pid: 'jo', project: null, figures: true });
+  } else {
+    var pr = DATA.projects[p.p], list = DATA.containers.filter(function (c) { return c.project === p.p; });
+    h += hero(esc(pr.name), '&nbsp;');
+    h += renderBoard(p.id, list, SETS.pj, { greyOld: true, empty: pr.empty });
+  }
+  document.getElementById('panels').innerHTML = h;
+  pinCols();
+  [].forEach.call(document.querySelectorAll('.scroll'), function (el) {
+    el.classList.toggle('scrolled', window.scrollX > 0);
+  });
+}
+// wide tables now scroll with the page, so the pinned-column shadow follows the window
+window.addEventListener('scroll', function () { [].forEach.call(document.querySelectorAll('.scroll'), function (el) { el.classList.toggle('scrolled', window.scrollX > 0); }); });
+// Project / CTN stay pinned on the left while the wide tables scroll sideways (like the frozen panes in the Excel).
+function pinCols() {
+  [].forEach.call(document.querySelectorAll('table.bt'), function (t) {
+    var hr = t.querySelector('thead tr:last-child'); if (!hr) return;
+    var sc = t.parentNode; if (sc && sc.classList) sc.classList.toggle('pinned', sc.scrollWidth > sc.clientWidth + 1);
+    var left = 0, last = null;
+    [].forEach.call(hr.children, function (th, i) {
+      if (!th.classList.contains('stk')) return;
+      [].forEach.call(t.querySelectorAll('tr'), function (tr) { var cell = tr.children[i]; if (cell && !cell.hasAttribute('colspan') && tr.children.length === hr.children.length) { cell.style.left = Math.floor(left) + 'px'; } });
+      left += th.getBoundingClientRect().width; last = i;
+    });
+    if (last !== null) [].forEach.call(t.querySelectorAll('tr'), function (tr) { var cell = tr.children[last]; if (cell && tr.children.length === hr.children.length) cell.classList.add('stk-end'); });
+  });
+  // header rows stay on screen while the table scrolls (second row sits under the Concerto / Friul Intagli row)
+  [].forEach.call(document.querySelectorAll('.scroll'), function (sc) {
+    var g = sc.querySelector('thead tr.grp'), gh = g ? g.getBoundingClientRect().height : 0;
+    [].forEach.call(sc.querySelectorAll('thead tr.grp th'), function (th) { th.style.top = '0px'; });
+    [].forEach.call(sc.querySelectorAll('thead tr:last-child th'), function (th) { th.style.top = gh + 'px'; });
+  });
+}
+window.addEventListener('resize', pinCols);
+window.addEventListener('load', pinCols);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(pinCols);
+function sw(id) { CUR = id; render(); }
+function setWin(pid, v) { WIN[pid] = v; render(); }
+function setJo(pid, v) { JOW[pid] = v; render(); }
+
+// default: every tab opens on the active weeks
+PANELS.forEach(function (p) { WIN[p.id] = 'active'; });
+
+(function () {
+  document.getElementById('today-week').textContent = 'Week ' + isoWeek(TODAY);
+  document.getElementById('updated-stamp').textContent = 'Updated ' + DATA.updated;
+  document.getElementById('today-range').textContent = fs(MON0) + ' – ' + fs(addD(MON0, 6));
+  render();
+})();
+</script>
+</body>
+</html>

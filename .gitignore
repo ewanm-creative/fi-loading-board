@@ -1,0 +1,11 @@
+# Only the website files are published (the updater adds them by name).
+*.bak-*
+_options/
+*.xlsx
+*.txt
+*.py
+*.bat
+*.md
+__pycache__/
+logo-210.png
+logo-lion-dark.png

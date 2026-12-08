@@ -859,6 +859,10 @@ body { background: #FFFFFF; }
 
 /* small one-line note under a column header */
 .bt thead th .h-sub { display: block; font-size: 10px; font-weight: 400; letter-spacing: 0; white-space: nowrap; opacity: .85; margin-top: 2px; }
+
+/* year on the right end of each week divider (ISO year: the year of that week's Thursday) */
+.bt tr.wkrow > td .wk-yr { float: right; font-style: normal; font-weight: 700; color: var(--ink); letter-spacing: .02em; }
+.bt tr.wkrow.cur > td .wk-yr { color: var(--due); }
 </style>
 </head>
 <body>
@@ -885,9 +889,9 @@ body { background: #FFFFFF; }
 </div></div>
 
 <script>
-// DATA_START (auto-generated DEC 8 2026, 10:54 AM from FI Loading Board - Overall Input.xlsx)
+// DATA_START (auto-generated DEC 8 2026, 10:57 AM from FI Loading Board - Overall Input.xlsx)
 var DATA = {
-  "updated": "DEC 8 2026, 10:54 AM",
+  "updated": "DEC 8 2026, 10:57 AM",
   "window": {"before": 1, "after": 8},
   "greyBefore": "2026-11-02",
   "lock": {"ALL": {"weeks": 2, "days": 14}},
@@ -1144,7 +1148,7 @@ function rowsHtml(list, cols, pid, opts) {
     var wm = c._pl ? monday(c._pl) : null, wk = wm ? +wm : 'x';
     if (pid === 'ov' && wk !== lastWk) {
       var isCur = wm && +wm === +MON0;
-      out.push('<tr class="wkrow' + (isCur ? ' cur' : '') + '"><td colspan="' + cols.length + '"><b>' + (wm ? 'WEEK ' + isoWeek(wm) : 'NO DATE') + '</b>' + (isCur ? '<span>This week</span>' : '') + '</td></tr>');
+      out.push('<tr class="wkrow' + (isCur ? ' cur' : '') + '"><td colspan="' + cols.length + '"><b>' + (wm ? 'WEEK ' + isoWeek(wm) : 'NO DATE') + '</b>' + (isCur ? '<span>This week</span>' : '') + (wm ? '<i class="wk-yr">' + addD(wm, 3).getFullYear() + '</i>' : '') + '</td></tr>');
       lastWk = wk;
     }
     var cls = [];

@@ -863,6 +863,20 @@ body { background: #FFFFFF; }
 /* year on the right end of each week divider (ISO year: the year of that week's Thursday) */
 .bt tr.wkrow > td .wk-yr { float: right; font-style: normal; font-weight: 700; color: var(--ink); letter-spacing: .02em; }
 .bt tr.wkrow.cur > td .wk-yr { color: var(--due); }
+
+/* KPI TILES: five narrow tiles spread across the width, small caps label, number, one line of detail */
+.kpis { display: flex !important; justify-content: space-between; gap: 12px; }
+.kpi, .kpi:first-child, .kpi:nth-child(3), .kpi:nth-child(n+3) { flex: 1 1 0; min-width: 0; padding: 9px 14px 10px; border-radius: 10px; box-shadow: 0 3px 10px rgba(11,20,36,.16); }
+.kpi .k-l { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); }
+.kpi .k-v { font-size: 20px; margin-top: 2px; }
+.kpi .k-s { font-size: 10.5px; color: var(--ink-3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* KPI detail on the same line as the number */
+.kpi .k-row { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.kpi .k-row .k-v { flex: none; }
+.kpi .k-row .k-s { margin-top: 0; min-width: 0; }
+/* longer fade: blue band reaches the top of the table header */
+.app { background: linear-gradient(to bottom, #14285C 0, #14285C 265px, #FFFFFF 340px, #FFFFFF 100%); }
 </style>
 </head>
 <body>
@@ -889,9 +903,9 @@ body { background: #FFFFFF; }
 </div></div>
 
 <script>
-// DATA_START (auto-generated DEC 8 2026, 11:06 AM from FI Loading Board - Overall Input.xlsx)
+// DATA_START (auto-generated DEC 8 2026, 12:02 PM from FI Loading Board - Overall Input.xlsx)
 var DATA = {
-  "updated": "DEC 8 2026, 11:06 AM",
+  "updated": "DEC 8 2026, 12:02 PM",
   "window": {"before": 1, "after": 8},
   "greyBefore": "2026-11-02",
   "lock": {"ALL": {"weeks": 2, "days": 14}},
@@ -1185,12 +1199,15 @@ function kpis(list) {
   var thisWk = list.filter(function (c) { return c._pl && c._pl >= MON0 && c._pl < MON1; });
   var due = list.filter(function (c) { return c._ls === 'LOCK DUE'; });
   var nxt = list.filter(function (c) { return c._pl && c._pl >= MON1; })[0];
-  function k(l, v, sub, alert) { return '<div class="kpi' + (alert ? ' alert' : '') + '"><div class="k-l">' + l + '</div><div class="k-v">' + v + '</div></div>'; }
-  return '<div class="kpis">' +
-    k('In view', view.length, 'containers, ' + fs(WIN_A) + ' – ' + fs(WIN_B)) +
+  var nxtAll = nxt ? list.filter(function (c) { return c._pl && +c._pl === +nxt._pl; }) : [];
+  var nextWk = list.filter(function (c) { return c._pl && c._pl >= MON1 && c._pl < addD(MON1, 7); });
+  function k(l, v, sub, alert) { return '<div class="kpi' + (alert ? ' alert' : '') + '"><div class="k-l">' + l + '</div><div class="k-row"><div class="k-v">' + v + '</div>' + (sub ? '<div class="k-s" title="' + sub + '">' + sub + '</div>' : '') + '</div></div>'; }
+  return '<div class="kpis k5">' +
+    k('In view', view.length, fs(WIN_A) + ' – ' + fs(WIN_B)) +
     k('Loading this week', thisWk.length, thisWk.length ? esc(ids(thisWk)) : 'None') +
+    k('Loading next week', nextWk.length, nextWk.length ? esc(ids(nextWk)) : 'None') +
     k('Lock due', due.length, due.length ? esc(ids(due)) : 'None', due.length > 0) +
-    k('Next load', nxt ? fs(nxt._pl) : '–', '') +
+    k('Next load', nxt ? fs(nxt._pl) : '–', nxtAll.length ? esc(ids(nxtAll)) : '') +
     '</div>';
 }
 function legend() {

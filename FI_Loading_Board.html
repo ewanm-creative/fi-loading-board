@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
 <title>FI Loading Board | Concerto Logistics</title>
-<link rel="icon" id="favicon" type="image/png" href="logo-lion.png">
-<link rel="apple-touch-icon" href="logo-lion.png">
+<link rel="icon" id="favicon" type="image/png" href="logo-lion.png?v=2">
+<link rel="apple-touch-icon" href="logo-lion.png?v=2">
 <script>
 // The lion is solid black, so it disappears against a dark browser tab strip.
 // Swap to the white version when the OS/browser is in dark mode. Done in JS
@@ -17,7 +17,7 @@
   var link = document.getElementById('favicon');
   if (!link || !window.matchMedia) return;
   var mq = window.matchMedia('(prefers-color-scheme: dark)');
-  function apply(dark) { link.href = dark ? 'logo-lion-dark.png' : 'logo-lion.png'; }
+  function apply(dark) { link.href = dark ? 'logo-lion-dark.png?v=2' : 'logo-lion.png?v=2'; }   // ?v=2 makes browsers drop a cached blank icon
   apply(mq.matches);
   // React to the user flipping theme while the tab is open.
   if (mq.addEventListener) mq.addEventListener('change', function (e) { apply(e.matches); });
@@ -889,9 +889,9 @@ body { background: #FFFFFF; }
 </div></div>
 
 <script>
-// DATA_START (auto-generated DEC 8 2026, 10:57 AM from FI Loading Board - Overall Input.xlsx)
+// DATA_START (auto-generated DEC 8 2026, 11:06 AM from FI Loading Board - Overall Input.xlsx)
 var DATA = {
-  "updated": "DEC 8 2026, 10:57 AM",
+  "updated": "DEC 8 2026, 11:06 AM",
   "window": {"before": 1, "after": 8},
   "greyBefore": "2026-11-02",
   "lock": {"ALL": {"weeks": 2, "days": 14}},
